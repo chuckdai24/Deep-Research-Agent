@@ -1,0 +1,45 @@
+#!/bin/bash
+# One-time setup of a separate venv with vLLM, for cluster/vllm_test.sbatch. Run on the login node, repo root:
+# 为 cluster/vllm_test.sbatch 建一个单独的 vLLM venv（一次性）。在登录节点、仓库根目录下运行：
+#     bash cluster/setup_vllm.sh
+#
+# Separate venv ($MYDATA/venv-vllm): vLLM pins its own torch and transformers versions, which must not
+# replace the ones in the main venv that our HF runs use.
+# 单独的 venv（$MYDATA/venv-vllm）：vLLM 会锁定自己的 torch 和 transformers 版本，不能替换掉
+# 我们 HF 运行所用的主 venv 里的版本。
+#
+# Another vLLM version / 换一个 vLLM 版本:
+#     VLLM_VERSION=0.9.2 bash cluster/setup_vllm.sh
+#
+# Safe to run again. The model is not downloaded again: it is already in $HF_HOME (cluster/setup.sh).
+# 可以重复运行。模型不会重新下载：它已经在 $HF_HOME 里（cluster/setup.sh）。
+
+set -eo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_DIR/cluster/env.sh"
+# env.sh activated the main venv; leave it before creating the vLLM one.
+# env.sh 激活了主 venv；先退出它，再创建 vLLM 的 venv。
+deactivate 2>/dev/null || true
+
+VLLM_VERSION="${VLLM_VERSION:-0.10.1.1}"
+VENV="$MYDATA/venv-vllm"
+
+echo "== venv: $VENV"
+if [ ! -f "$VENV/bin/activate" ]; then
+    python3 -m venv "$VENV"
+fi
+source "$VENV/bin/activate"
+pip install --upgrade pip
+
+echo "== vllm==$VLLM_VERSION (brings its own torch, a few GB; pip cache in $PIP_CACHE_DIR)"
+pip install "vllm==$VLLM_VERSION"
+
+# Our package without its dependencies: the test only uses the pure-Python parts (config, data, prompts,
+# methods), and installing our torch/transformers pins here would fight with vLLM's.
+# 只装我们的包、不装依赖：测试只用到纯 Python 的部分（config、data、prompts、methods），
+# 在这里装我们的 torch/transformers 版本会和 vLLM 的冲突。
+pip install --no-deps -e "$REPO_DIR"
+
+echo "== Installed:"
+python -c "import vllm, torch, transformers; print('vllm', vllm.__version__, '| torch', torch.__version__, '| transformers', transformers.__version__)"
