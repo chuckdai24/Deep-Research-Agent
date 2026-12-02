@@ -34,6 +34,13 @@ pip install --upgrade pip
 
 echo "== vllm==$VLLM_VERSION (brings its own torch, a few GB; pip cache in $PIP_CACHE_DIR)"
 pip install "vllm==$VLLM_VERSION"
+# vLLM 0.10.x only asks for transformers >= 4.55, so pip picks the newest 5.x, released after it and not
+# tested with it. Keep 4.x, the series vLLM 0.10 was built against. For a newer vLLM, check its own pin.
+# vLLM 0.10.x 只要求 transformers >= 4.55，所以 pip 会装最新的 5.x，而它比 vLLM 0.10 晚发布、没有一起测试过。
+# 保持 4.x，即 vLLM 0.10 开发时用的版本。换更新的 vLLM 时要看它自己的版本要求。
+if [[ "$VLLM_VERSION" == 0.10.* ]]; then
+    pip install "transformers>=4.55,<5"
+fi
 
 # Our package without its dependencies: the test only uses the pure-Python parts (config, data, prompts,
 # methods), and installing our torch/transformers pins here would fight with vLLM's.
