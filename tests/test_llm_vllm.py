@@ -3,6 +3,7 @@ Tests for dra.llm_vllm with a fake vllm module (vLLM itself is not installed loc
 用一个假的 vllm 模块测试 dra.llm_vllm（本地没有安装 vLLM）。
 """
 
+import os
 import sys
 import types
 
@@ -52,6 +53,7 @@ def reader(monkeypatch):
     fake_vllm.LLM = FakeEngine
     fake_vllm.SamplingParams = FakeSamplingParams
     monkeypatch.setitem(sys.modules, "vllm", fake_vllm)
+    monkeypatch.delenv("VLLM_WORKER_MULTIPROC_METHOD", raising=False)
     FakeEngine.instances.clear()
     return VLLMReader("some/model", dtype="float16", tensor_parallel_size=2, seed=7)
 
@@ -64,6 +66,8 @@ def test_engine_settings(reader):
     assert kwargs["seed"] == 7
     # Off by default: its Triton kernel fails on the RTX 2080 Ti.   默认关闭：其 Triton 内核在 2080 Ti 上失败。
     assert kwargs["enable_prefix_caching"] is False
+    # Workers are spawned, not forked (fork fails once CUDA is in use).   工作进程用 spawn 而不是 fork。
+    assert os.environ["VLLM_WORKER_MULTIPROC_METHOD"] == "spawn"
 
 
 def test_generate_batch_keeps_order_and_reports_usage(reader):

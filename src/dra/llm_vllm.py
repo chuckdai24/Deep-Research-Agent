@@ -24,6 +24,8 @@ It is installed in a separate venv on the cluster (cluster/setup_vllm.sh).
 （cluster/setup_vllm.sh）。
 """
 
+import os
+
 from . import config
 
 
@@ -55,6 +57,15 @@ class VLLMReader:
         enforce_eager: no CUDA graphs: starts faster and uses less memory, generates more slowly.
             不用 CUDA graph：启动更快、占显存更少，但生成更慢。
         """
+        # With tensor_parallel_size > 1, vLLM starts a worker process per extra GPU. By default it may "fork"
+        # (copy this process), which breaks once CUDA has been touched here, e.g. by set_seed in script 05:
+        # "Cannot re-initialize CUDA in forked subprocess" (jobs 12626985, 12626987). "spawn" starts a fresh
+        # Python process instead. Must be set before vLLM starts; a value set outside is kept.
+        # tensor_parallel_size > 1 时，vLLM 为每块额外的 GPU 启动一个工作进程。默认可能用 "fork"（复制当前进程），
+        # 而当前进程一旦用过 CUDA（例如脚本 05 里的 set_seed），复制出的进程就不能再用 CUDA：
+        # "Cannot re-initialize CUDA in forked subprocess"（作业 12626985、12626987）。"spawn" 则启动一个全新的
+        # Python 进程。必须在 vLLM 启动前设置；外面已经设置的值会保留。
+        os.environ.setdefault("VLLM_WORKER_MULTIPROC_METHOD", "spawn")
         from vllm import LLM as VLLMEngine
 
         self.engine = VLLMEngine(
