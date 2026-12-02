@@ -39,11 +39,21 @@ Outputs / 输出：
     <stem>_steps.jsonl          the full top-1000 ranking of every Search step, for analysing single steps
                                 每一个 Search 步骤各自完整的前 1000 名，用于逐步分析
 
+Backend (--backend) / 后端（--backend）：
+    hf     HuggingFace transformers (llm.py), one question at a time; used for all Phase 1 results.
+           HuggingFace transformers（llm.py），一次一题；Phase 1 的结果都用它。
+    vllm   vLLM (llm_vllm.py), needs the vLLM venv (cluster/setup_vllm.sh). Single retrieval hands
+           --vllm_batch_size questions to vLLM at once; ReAct still runs one question at a time. Outputs differ
+           from hf (other sampling), so write them to another --output.
+           vLLM（llm_vllm.py），需要 vLLM 的 venv（cluster/setup_vllm.sh）。单次检索一次交给 vLLM
+           --vllm_batch_size 道题；ReAct 仍然一次一题。输出和 hf 不同（采样不同），所以要写到另一个 --output。
+
 Usage / 用法：
     python scripts/05_generate_answers.py --limit 5                                # single retrieval, 5 questions
     python scripts/05_generate_answers.py --method react --limit 2 \\
         --index_path ... --corpus_path ... --passage_ids_cache ... --offsets_cache ...
     python scripts/05_generate_answers.py --dtype float16           # GPU without bf16 / 不支持 bf16 的 GPU
+    python scripts/05_generate_answers.py --backend vllm --dtype float16 --output results/generation/x_vllm.jsonl
 """
 
 import argparse
@@ -160,6 +170,41 @@ def parse_args():
         f"/ 放进 prompt 的段落数（单次检索：{config.READER_TOPK}，同 Table 8；"
         f"ReAct：每次 Search {config.REACT_TOPK} 个，官方默认）",
     )
+    parser.add_argument(
+        "--backend",
+        choices=("hf", "vllm"),
+        default="hf",
+        help="run the reader with HuggingFace transformers or with vLLM (see above) "
+        "/ 用 HuggingFace transformers 还是 vLLM 运行阅读器（见上）",
+    )
+    # --- vLLM only / 仅 vLLM ---
+    parser.add_argument(
+        "--tensor_parallel_size",
+        type=int,
+        default=None,
+        help="vllm: GPUs to split the model over (default: all visible) / vllm：模型分到几块 GPU（默认：全部可见的）",
+    )
+    parser.add_argument(
+        "--vllm_batch_size",
+        type=int,
+        default=config.VLLM_BATCH_SIZE,
+        help="vllm, single_retrieval: questions per vLLM call / vllm 单次检索：每次交给 vLLM 的题数",
+    )
+    parser.add_argument("--max_model_len", type=int, default=config.VLLM_MAX_MODEL_LEN, help="vllm: prompt + output")
+    parser.add_argument(
+        "--gpu_memory_utilization",
+        type=float,
+        default=config.VLLM_GPU_MEMORY_UTILIZATION,
+        help="vllm: share of each GPU's memory / vllm：每块 GPU 显存的占用比例",
+    )
+    parser.add_argument(
+        "--enforce_eager", action="store_true", help="vllm: no CUDA graphs (less memory) / vllm：不用 CUDA graph"
+    )
+    parser.add_argument(
+        "--prefix_caching",
+        action="store_true",
+        help="vllm: reuse shared prompt starts; fails on RTX 2080 Ti / vllm：复用相同的 prompt 开头；2080 Ti 上失败",
+    )
     # --- Generation / 生成 ---
     parser.add_argument(
         "--max_new_tokens",
@@ -249,16 +294,18 @@ def keep_finished_lines(path, finished_ids, query_id_of):
 
 
 # ---------------------------------------------------------------------------
-# Methods: each returns a function answer(question) -> dict
-# 方法：每个都返回一个函数 answer(题目) -> 字典
+# Methods: each returns (answer_batch, batch_size). answer_batch(questions) -> one dict per question:
+# 方法：每个都返回 (answer_batch, batch_size)。answer_batch(题目列表) -> 每题一个字典：
 #   "prediction"  the answer to score (None = no answer)   用来判分的答案（None = 没有答案）
 #   "fields"      extra fields for the results line          结果行里的其他字段
 #   "trec_lines", "step_lines"  react only: lines for the run files   仅 ReAct：检索排序文件的行
+# batch_size is 1 (one question at a time) except for single retrieval with vLLM.
+# batch_size 为 1（一次一题），只有 vLLM 的单次检索例外。
 # ---------------------------------------------------------------------------
 
 
 def make_single_retrieval(args, llm, queries, logger):
-    from dra.methods.single_retrieval import SingleRetrieval
+    from dra.methods.single_retrieval import SingleRetrieval, build_messages
 
     # Retrieval results of step 3, and the passage texts they point to.
     # Lookup table: passage id -> passage record. First list every passage id any question needs
@@ -271,13 +318,15 @@ def make_single_retrieval(args, llm, queries, logger):
     logger.info("Passages needed: %d", len(needed))
     method = SingleRetrieval(llm)
 
-    def answer(q):
-        # Top-k passages (ids missing from the corpus are skipped, normally none) -> one LLM call
-        # -> the text inside <answer>...</answer>, None if there is no tag.
-        # 前 k 个段落（语料里找不到的 id 跳过，正常没有）-> 调用一次 LLM -> 取 <answer>...</answer>，没有标签时为 None。
+    def passages_of(q):
+        # Top-k passages (ids missing from the corpus are skipped, normally none).
+        # 前 k 个段落（语料里找不到的 id 跳过，正常没有）。
         doc_ids = run.get(q["id"], [])[: args.topk]
-        passages = [id_to_passage[d] for d in doc_ids if d in id_to_passage]
-        raw = method.answer(q["question"], passages, max_new_tokens=args.max_new_tokens, temperature=args.temperature)
+        return [id_to_passage[d] for d in doc_ids if d in id_to_passage]
+
+    def result(raw, passages, usage):
+        # Raw output -> the text inside <answer>...</answer>, None if there is no tag.
+        # 原始输出 -> 取 <answer>...</answer>，没有标签时为 None。
         return {
             "prediction": parse_answer(raw),
             "fields": {
@@ -287,11 +336,39 @@ def make_single_retrieval(args, llm, queries, logger):
                 # 分析用：有没有官方要求的 <answer> 标签、prompt 里放了几个段落、token 数（llm.last_usage）。
                 "has_answer_tag": extract_tag(raw, "answer") is not None,
                 "num_passages": len(passages),
-                **llm.last_usage,
+                **usage,
             },
         }
 
-    return answer
+    if args.backend == "vllm":
+        # vLLM: all questions of a batch in one call (same prompts as SingleRetrieval builds).
+        # vLLM：一批题一次调用（prompt 与 SingleRetrieval 构造的相同）。
+        def answer_batch(qs):
+            passages = [passages_of(q) for q in qs]
+            outputs = llm.generate_batch(
+                [build_messages(q["question"], p) for q, p in zip(qs, passages, strict=True)],
+                max_new_tokens=args.max_new_tokens,
+                temperature=args.temperature,
+            )
+            return [result(raw, p, usage) for (raw, usage), p in zip(outputs, passages, strict=True)]
+
+        return answer_batch, args.vllm_batch_size
+
+    def answer(q):
+        # One LLM call per question.   每题调用一次 LLM。
+        passages = passages_of(q)
+        raw = method.answer(q["question"], passages, max_new_tokens=args.max_new_tokens, temperature=args.temperature)
+        return result(raw, passages, llm.last_usage)
+
+    return one_at_a_time(answer), 1
+
+
+def one_at_a_time(answer):
+    """
+    Turn answer(question) into answer_batch(questions), so the main loop handles every method the same way.
+    把 answer(题目) 变成 answer_batch(题目列表)，这样主循环对所有方法的处理方式相同。
+    """
+    return lambda qs: [answer(q) for q in qs]
 
 
 def make_react(args, llm, logger):
@@ -364,7 +441,7 @@ def make_react(args, llm, logger):
         ]
         return {"prediction": prediction, "fields": fields, "trec_lines": trec_lines, "step_lines": step_lines}
 
-    return answer
+    return one_at_a_time(answer), 1
 
 
 # ---------------------------------------------------------------------------
@@ -431,23 +508,41 @@ def main():
         logger.info("Nothing to do: every question is already in %s", args.output)
         return
 
-    # 2. The reader: LLM loads the model onto the GPU(s) (a too-large model fails here).
-    #    阅读器：LLM 把模型加载到 GPU 上（模型太大会在这里报错）。
-    logger.info("Loading reader %s (%s)", args.model, args.dtype)
-    llm = LLM(args.model, dtype=resolve_dtype(args.dtype))
-    # Where the weights ended up: number of weight tensors per device, e.g. {"cuda:0": 169, "cuda:1": 170}
-    # means the model is split over two GPUs, {"cpu": ...} means no GPU was used.
-    # 权重被放在了哪里：每个设备上的权重张量个数，例如 {"cuda:0": 169, "cuda:1": 170} 表示模型分在两块 GPU 上，
-    # {"cpu": ...} 表示没有用到 GPU。
-    params_per_device = Counter(str(p.device) for p in llm.model.parameters())
-    logger.info("Weights per device: %s", dict(params_per_device))
+    # 2. The reader loads the model onto the GPU(s) (a too-large model fails here).
+    #    阅读器把模型加载到 GPU 上（模型太大会在这里报错）。
+    logger.info("Loading reader %s (%s, backend %s)", args.model, args.dtype, args.backend)
+    if args.backend == "vllm":
+        import torch
 
-    # 3. The method: answer(question) -> prediction and fields (see the functions above).
-    #    方法：answer(题目) -> 预测和字段（见上面的函数）。
-    if args.method == "single_retrieval":
-        answer = make_single_retrieval(args, llm, queries, logger)
+        from dra.llm_vllm import VLLMReader
+
+        tp = args.tensor_parallel_size or torch.cuda.device_count()
+        llm = VLLMReader(
+            args.model,
+            dtype=args.dtype,
+            tensor_parallel_size=tp,
+            max_model_len=args.max_model_len,
+            gpu_memory_utilization=args.gpu_memory_utilization,
+            enforce_eager=args.enforce_eager,
+            prefix_caching=args.prefix_caching,
+            seed=args.seed,
+        )
+        logger.info("vLLM ready, tensor parallel over %d GPU(s)", tp)
     else:
-        answer = make_react(args, llm, logger)
+        llm = LLM(args.model, dtype=resolve_dtype(args.dtype))
+        # Where the weights ended up: number of weight tensors per device, e.g. {"cuda:0": 169, "cuda:1": 170}
+        # means the model is split over two GPUs, {"cpu": ...} means no GPU was used.
+        # 权重被放在了哪里：每个设备上的权重张量个数，例如 {"cuda:0": 169, "cuda:1": 170} 表示模型分在两块 GPU 上，
+        # {"cpu": ...} 表示没有用到 GPU。
+        params_per_device = Counter(str(p.device) for p in llm.model.parameters())
+        logger.info("Weights per device: %s", dict(params_per_device))
+
+    # 3. The method: answer_batch(questions) -> prediction and fields per question (see the functions above).
+    #    方法：answer_batch(题目列表) -> 每题的预测和字段（见上面的函数）。
+    if args.method == "single_retrieval":
+        answer_batch, batch_size = make_single_retrieval(args, llm, queries, logger)
+    else:
+        answer_batch, batch_size = make_react(args, llm, logger)
 
     # Official scoring function from external/total-recall-qa, so scores match the paper.
     # 官方判分函数（来自 external/total-recall-qa），保证判分与论文一致。
@@ -456,64 +551,73 @@ def main():
 
     new_records = []
     start = time.time()
+    i = 0
+    progress = tqdm(total=len(queries), desc="generate")
     # "a" = append: new lines go after the finished ones.   "a" = 追加：新行写在已有的行后面。
     with open(args.output, "a", encoding="utf-8") as f:
-        # 4. Answer the questions one by one. tqdm shows a progress bar; enumerate(start=1) gives i = 1, 2, ...
-        #    逐题作答。tqdm 显示进度条；enumerate(start=1) 给出题号 i = 1, 2, ...
-        for i, q in enumerate(tqdm(queries, desc="generate"), start=1):
-            # a. The method answers. The slowest step.   方法作答。最慢的一步。
-            q_start = time.time()
-            out = answer(q)
-            pred = out["prediction"]
+        # 4. Answer the questions batch by batch (a batch is one question, except single retrieval with vLLM).
+        #    逐批作答（一批就是一道题，只有 vLLM 的单次检索例外）。
+        for b in range(0, len(queries), batch_size):
+            batch = queries[b : b + batch_size]
+            # a. The method answers. The slowest step. With a batch, every question gets the batch's average time.
+            #    方法作答。最慢的一步。按批作答时，每题记的是这一批的平均用时。
+            batch_start = time.time()
+            outs = answer_batch(batch)
+            seconds = round((time.time() - batch_start) / len(batch), 2)
+            for q, out in zip(batch, outs, strict=True):
+                i += 1
+                progress.update(1)
 
-            # b. Score against the gold answer, as in the official code:
-            #    {"exact_match": bool, "soft_matches": {1.0: bool, 5.0: bool, ..., 90.0: bool}}.
-            #    和标准答案对比，与官方一致：
-            #    {"exact_match": bool, "soft_matches": {1.0: bool, 5.0: bool, ..., 90.0: bool}}。
-            score = score_answer(soft_exact_match, pred, q["answer"], tolerances, decimals=config.ANSWER_DECIMALS)
+                # b. Score against the gold answer, as in the official code:
+                #    {"exact_match": bool, "soft_matches": {1.0: bool, 5.0: bool, ..., 90.0: bool}}.
+                #    和标准答案对比，与官方一致：
+                #    {"exact_match": bool, "soft_matches": {1.0: bool, 5.0: bool, ..., 90.0: bool}}。
+                pred = out["prediction"]
+                score = score_answer(soft_exact_match, pred, q["answer"], tolerances, decimals=config.ANSWER_DECIMALS)
 
-            # c. React: write this question's rankings first, its results line last. The results line marks the
-            #    question as finished; if the job stops in between, resuming removes these lines again.
-            #    ReAct：先写这道题的检索排序，最后写结果行。结果行表示这道题已完成；
-            #    如果作业在中间停止，续跑时会把这些行删掉。
-            if args.method == "react":
-                with open(trec_path, "a", encoding="utf-8") as tf:
-                    tf.writelines(out["trec_lines"])
-                with open(steps_path, "a", encoding="utf-8") as sf:
-                    sf.writelines(out["step_lines"])
+                # c. React: write this question's rankings first, its results line last. The results line marks
+                #    the question as finished; if the job stops in between, resuming removes these lines again.
+                #    ReAct：先写这道题的检索排序，最后写结果行。结果行表示这道题已完成；
+                #    如果作业在中间停止，续跑时会把这些行删掉。
+                if args.method == "react":
+                    with open(trec_path, "a", encoding="utf-8") as tf:
+                        tf.writelines(out["trec_lines"])
+                    with open(steps_path, "a", encoding="utf-8") as sf:
+                        sf.writelines(out["step_lines"])
 
-            # d. Write one line for this question. **score unpacks it into "exact_match" and "soft_matches" keys
-            #    (json writes the tolerance keys as strings, e.g. "10.0", like the official results);
-            #    ensure_ascii=False keeps non-English characters readable; flush() writes to disk immediately,
-            #    so finished questions are kept if the run crashes.
-            #    写入这道题的一行。**score 展开成 "exact_match"、"soft_matches" 两个键（json 把容差键写成字符串，
-            #    如 "10.0"，与官方结果相同）；ensure_ascii=False 让非英文字符保持可读；
-            #    flush() 立即写入硬盘，崩溃时已完成的题不会丢失。
-            record = {
-                "query_id": q["id"],
-                "question": q["question"],
-                "gold": q["answer"],
-                "prediction": pred,
-                **score,
-                **out["fields"],
-                "seconds": round(time.time() - q_start, 2),
-            }
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-            f.flush()
-            new_records.append(record)
+                # d. Write one line for this question. **score unpacks it into "exact_match" and "soft_matches"
+                #    keys (json writes the tolerance keys as strings, e.g. "10.0", like the official results);
+                #    ensure_ascii=False keeps non-English characters readable; flush() writes to disk immediately,
+                #    so finished questions are kept if the run crashes.
+                #    写入这道题的一行。**score 展开成 "exact_match"、"soft_matches" 两个键（json 把容差键写成字符串，
+                #    如 "10.0"，与官方结果相同）；ensure_ascii=False 让非英文字符保持可读；
+                #    flush() 立即写入硬盘，崩溃时已完成的题不会丢失。
+                record = {
+                    "query_id": q["id"],
+                    "question": q["question"],
+                    "gold": q["answer"],
+                    "prediction": pred,
+                    **score,
+                    **out["fields"],
+                    "seconds": seconds,
+                }
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                f.flush()
+                new_records.append(record)
 
-            # e. Log progress every log_every questions, with the average time per question (on the cluster this
-            #    tells whether all questions fit in the job's time limit).
-            #    每 log_every 题在日志里记一次进度和每题平均耗时（在集群上可以判断作业时间够不够跑完）。
-            if i % args.log_every == 0:
-                em = 100 * sum(r["exact_match"] for r in new_records) / i
-                logger.info(
-                    "[%d/%d] EM so far (this run): %.2f%%, %.1f s/question",
-                    i,
-                    len(queries),
-                    em,
-                    (time.time() - start) / i,
-                )
+                # e. Log progress every log_every questions, with the average time per question (on the cluster
+                #    this tells whether all questions fit in the job's time limit).
+                #    每 log_every 题在日志里记一次进度和每题平均耗时（在集群上可以判断作业时间够不够跑完）。
+                if i % args.log_every == 0:
+                    em = 100 * sum(r["exact_match"] for r in new_records) / i
+                    logger.info(
+                        "[%d/%d] EM so far (this run): %.2f%%, %.1f s/question",
+                        i,
+                        len(queries),
+                        em,
+                        (time.time() - start) / i,
+                    )
+    progress.close()
 
     # 5. Summary over all questions in the results file: average the scores, log them and write them next to it.
     #    汇总结果文件里的所有题：把判分平均，记进日志，并写到逐题结果旁边。

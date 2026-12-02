@@ -10,6 +10,8 @@
 # 在仓库根目录提交。脚本名后面的参数会传给 05_generate_answers.py；脚本名前面的选项覆盖 #SBATCH 行：
 #     sbatch --time=01:00:00 cluster/step1_2_single_retrieval.sbatch --limit 5   # test run / 先测 5 题
 #     sbatch cluster/step1_2_single_retrieval.sbatch                             # all 1258 questions / 全部
+#     sbatch cluster/step1_2_single_retrieval.sbatch --backend vllm              # with vLLM (cluster/setup_vllm.sh)
+#         -> results/generation/single_retrieval_qwen7b_fp16_vllm.jsonl / 用 vLLM，输出文件名带 _vllm
 #
 # Outputs / 输出：
 #     results/generation/single_retrieval_qwen7b_fp16.jsonl          per question / 逐题结果
@@ -33,6 +35,9 @@ set -eo pipefail
 
 cd "$SLURM_SUBMIT_DIR"
 source cluster/env.sh
+# --backend vllm among the arguments -> vLLM venv and "_vllm" output names (cluster/backend.sh).
+# 参数里有 --backend vllm -> 用 vLLM 的 venv，输出文件名加 "_vllm"（cluster/backend.sh）。
+source cluster/backend.sh "$@"
 
 # Models were downloaded by setup.sh; never go online from a GPU node.
 # 模型已由 setup.sh 下载；GPU 节点上不联网。
@@ -43,10 +48,10 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
 
 # --dtype float16: the RTX 2080 Ti has no bfloat16 (the official setting); this is a known deviation.
 # --dtype float16：RTX 2080 Ti 不支持官方用的 bfloat16；这是已知的一处不同。
-python scripts/05_generate_answers.py \
+python -u scripts/05_generate_answers.py \
     --run_file runs/contriever_wiki2_test_official.trec \
     --corpus_path "$TRQA_CORPUS" \
     --model Qwen/Qwen2.5-7B-Instruct \
     --dtype float16 \
-    --output results/generation/single_retrieval_qwen7b_fp16.jsonl \
+    --output "results/generation/single_retrieval_qwen7b_fp16$SUFFIX.jsonl" \
     "$@"

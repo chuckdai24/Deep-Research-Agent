@@ -1,6 +1,8 @@
 #!/bin/bash
-# One-time setup of a separate venv with vLLM, for cluster/vllm_test.sbatch. Run on the login node, repo root:
-# 为 cluster/vllm_test.sbatch 建一个单独的 vLLM venv（一次性）。在登录节点、仓库根目录下运行：
+# One-time setup of a separate venv with vLLM, for --backend vllm (cluster/step1_2_*.sbatch) and
+# cluster/vllm_test.sbatch. Run on the login node, repo root:
+# 为 --backend vllm（cluster/step1_2_*.sbatch）和 cluster/vllm_test.sbatch 建一个单独的 vLLM venv（一次性）。
+# 在登录节点、仓库根目录下运行：
 #     bash cluster/setup_vllm.sh
 #
 # Separate venv ($MYDATA/venv-vllm): vLLM pins its own torch and transformers versions, which must not
@@ -42,11 +44,15 @@ if [[ "$VLLM_VERSION" == 0.10.* ]]; then
     pip install "transformers>=4.55,<5"
 fi
 
+# FAISS for ReAct's live search (same as pyproject.toml); it does not touch torch or transformers.
+# ReAct 运行中检索要用的 FAISS（与 pyproject.toml 相同）；它不涉及 torch 和 transformers。
+pip install "faiss-cpu>=1.13"
+
 # Our package without its dependencies: the test only uses the pure-Python parts (config, data, prompts,
-# methods), and installing our torch/transformers pins here would fight with vLLM's.
-# 只装我们的包、不装依赖：测试只用到纯 Python 的部分（config、data、prompts、methods），
+# methods, retrieval), and installing our torch/transformers pins here would fight with vLLM's.
+# 只装我们的包、不装依赖：这里只用到不依赖特定版本的部分（config、data、prompts、methods、retrieval），
 # 在这里装我们的 torch/transformers 版本会和 vLLM 的冲突。
 pip install --no-deps -e "$REPO_DIR"
 
 echo "== Installed:"
-python -c "import vllm, torch, transformers; print('vllm', vllm.__version__, '| torch', torch.__version__, '| transformers', transformers.__version__)"
+python -c "import vllm, torch, transformers; import faiss; print('vllm', vllm.__version__, '| torch', torch.__version__, '| transformers', transformers.__version__, '| faiss', faiss.__version__)"

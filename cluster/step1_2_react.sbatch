@@ -12,6 +12,8 @@
 # 在仓库根目录提交。脚本名后面的参数会传给 05_generate_answers.py；脚本名前面的选项覆盖 #SBATCH 行：
 #     sbatch --time=01:00:00 cluster/step1_2_react.sbatch --limit 3 --output results/generation/react_test.jsonl
 #     sbatch cluster/step1_2_react.sbatch          # all 1258 questions / 全部
+#     sbatch cluster/step1_2_react.sbatch --backend vllm   # with vLLM, one question at a time (cluster/setup_vllm.sh)
+#         -> results/generation/react_qwen7b_fp16_vllm.jsonl, runs/react_qwen7b_fp16_vllm*.  用 vLLM，输出带 _vllm
 #
 # Resuming: questions already in the output file are skipped, so if the job stops (time limit, error),
 # submit the same command again and it continues.
@@ -43,6 +45,9 @@ set -eo pipefail
 
 cd "$SLURM_SUBMIT_DIR"
 source cluster/env.sh
+# --backend vllm among the arguments -> vLLM venv and "_vllm" output names (cluster/backend.sh).
+# 参数里有 --backend vllm -> 用 vLLM 的 venv，输出文件名加 "_vllm"（cluster/backend.sh）。
+source cluster/backend.sh "$@"
 
 # Models were downloaded by setup.sh; never go online from a GPU node.
 # 模型已由 setup.sh 下载；GPU 节点上不联网。
@@ -53,7 +58,7 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv,noheader
 
 # --dtype float16: the RTX 2080 Ti has no bfloat16 (the official setting); this is a known deviation.
 # --dtype float16：RTX 2080 Ti 不支持官方用的 bfloat16；这是已知的一处不同。
-python scripts/05_generate_answers.py \
+python -u scripts/05_generate_answers.py \
     --method react \
     --index_path "$TRQA_CONTRIEVER_INDEX" \
     --corpus_path "$TRQA_CORPUS" \
@@ -61,7 +66,7 @@ python scripts/05_generate_answers.py \
     --offsets_cache "$MYDATA/corpus_line_offsets_official.npy" \
     --model Qwen/Qwen2.5-7B-Instruct \
     --dtype float16 \
-    --output results/generation/react_qwen7b_fp16.jsonl \
+    --output "results/generation/react_qwen7b_fp16$SUFFIX.jsonl" \
     "$@"
 
 # Peak memory of this job, to check the 30G limit.   本作业的内存峰值，用来核对 30G 上限。

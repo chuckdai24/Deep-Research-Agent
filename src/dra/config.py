@@ -120,6 +120,18 @@ TEMPERATURE = 0.7
 # 阅读器权重的数值格式。官方用 bfloat16；csedu 上的 RTX 2080 Ti 不支持，所以那里的作业传 --dtype float16。
 READER_DTYPE = "bfloat16"
 
+# vLLM backend (script 05 --backend vllm, see llm_vllm.py). Tested on 2x RTX 2080 Ti (job 12626664).
+# max_model_len: prompt + output tokens; the longest single-retrieval prompt is 11,515 tokens, plus 1024 output.
+# gpu_memory_utilization: share of each GPU's memory vLLM may take (weights + KV cache).
+# batch_size: single retrieval only, questions handed to vLLM in one call.
+# vLLM 后端（脚本 05 --backend vllm，见 llm_vllm.py）。已在 2 块 RTX 2080 Ti 上测试（作业 12626664）。
+# max_model_len：prompt + 输出的 token 数；最长的单次检索 prompt 是 11,515 token，加上 1024 输出。
+# gpu_memory_utilization：vLLM 可以占用每块 GPU 显存的比例（权重 + KV cache）。
+# batch_size：仅单次检索，一次交给 vLLM 的题数。
+VLLM_MAX_MODEL_LEN = 12800
+VLLM_GPU_MEMORY_UTILIZATION = 0.90
+VLLM_BATCH_SIZE = 64
+
 # ReAct, same as the official run_evalution.py defaults: at most 20 rounds (--max_iter; its help text says 10,
 # but the value is 20), and the top 3 passages of every Search go into the prompt (--retrieval_topk).
 # Every Search also retrieves RETRIEVAL_K (1000) passages for retrieval evaluation (--retrieval_eval_ks).
