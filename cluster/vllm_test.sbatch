@@ -37,6 +37,8 @@ export TRITON_CACHE_DIR="$MYDATA/triton_cache"
 echo "Node: $(hostname)"
 nvidia-smi --query-gpu=index,name,memory.total,driver_version --format=csv,noheader
 
-python scripts/vllm_test.py --corpus_path "$TRQA_CORPUS" "$@"
+# -u: print at once instead of buffering, so the .out file shows progress while the job runs.
+# -u：立即输出、不缓冲，这样作业运行时 .out 文件里就能看到进度。
+python -u scripts/vllm_test.py --corpus_path "$TRQA_CORPUS" "$@"
 
 sstat -j "$SLURM_JOB_ID.batch" --format=MaxRSS 2>/dev/null || true

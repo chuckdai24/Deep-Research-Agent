@@ -8,9 +8,9 @@ A standalone test: it does not change scripts 01-05 or any results. Run it with 
 Two batches, both with the exact prompts and settings of our HF runs (temperature 0.7, max 1024 new tokens):
 两批测试，prompt 和设置都与我们用 HF 的运行完全相同（温度 0.7，最多生成 1024 个 token）：
     A. ReAct, first round only: instruction + 6 examples + question + "Thought 1:", stop at "Observation 1:".
-       The same long prefix for every question, so this also shows prefix caching.
+       The same long prefix for every question (prefix caching would help here, but see --prefix_caching).
        ReAct 只做第一轮：说明 + 6 个示例 + 问题 + "Thought 1:"，在 "Observation 1:" 处停止。
-       每道题的前缀都相同，所以也能看到前缀缓存的效果。
+       每道题的前缀都相同（前缀缓存在这里会有用，但见 --prefix_caching）。
     B. Single retrieval: the top-50 passages of the step 1.1 run file, as in script 05.
        单次检索：step 1.1 run 文件的前 50 个段落，与脚本 05 相同。
 
@@ -65,6 +65,13 @@ def parse_args():
         action="store_true",
         help="no CUDA graphs: slower, but uses less memory and starts faster; try it if loading fails",
     )
+    parser.add_argument(
+        "--prefix_caching",
+        action="store_true",
+        help="reuse the KV of shared prompt starts; off by default: on the RTX 2080 Ti the Triton kernel it needs "
+        "(vllm/attention/ops/prefix_prefill.py) fails to compile (job 12626441: 'LLVM ERROR: Unsupported rounding "
+        "mode for conversion')",
+    )
     parser.add_argument("--run_file", default="runs/contriever_wiki2_test_official.trec")
     parser.add_argument("--corpus_path", default=None, help="needed for batch B / B 批需要")
     parser.add_argument("--skip_single", action="store_true", help="only run batch A / 只跑 A 批")
@@ -117,8 +124,9 @@ def main():
 
     # 1. Load the model. tensor_parallel_size=2 splits every layer over both GPUs (both compute at once).
     #    enable_prefix_caching: the KV of a prompt start seen before is reused instead of recomputed.
+    #    Off by default, see --prefix_caching.
     #    加载模型。tensor_parallel_size=2 把每一层分到两块 GPU 上（两块卡同时计算）。
-    #    enable_prefix_caching：见过的 prompt 开头直接复用其 KV，不重新计算。
+    #    enable_prefix_caching：见过的 prompt 开头直接复用其 KV，不重新计算。默认关闭，见 --prefix_caching。
     start = time.perf_counter()
     llm = LLM(
         model=args.model,
@@ -127,7 +135,7 @@ def main():
         max_model_len=args.max_model_len,
         gpu_memory_utilization=args.gpu_memory_utilization,
         enforce_eager=args.enforce_eager,
-        enable_prefix_caching=True,
+        enable_prefix_caching=args.prefix_caching,
         seed=args.seed,
     )
     print(f"\nModel loaded in {time.perf_counter() - start:.0f} s")
