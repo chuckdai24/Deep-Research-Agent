@@ -400,7 +400,28 @@ def make_react(args, llm, logger):
     # 每题的相关段落，用于计算合并排序的实体召回（与官方一致）。
     qrels = load_qrels(args.qrels)
 
+    # Time spent in retrieval and in the LLM, per question (to see which part is slow, e.g. vLLM vs HF).
+    # The two methods are wrapped on these objects only; ReAct calls them as before.
+    # 每道题花在检索和 LLM 上的时间（用来看哪一部分慢，例如 vLLM 与 HF 对比）。
+    # 只是在这两个对象上包了一层；ReAct 照常调用它们。
+    timing = {"search_seconds": 0.0, "llm_seconds": 0.0}
+
+    def timed(fn, key):
+        def wrapper(*a, **kw):
+            start = time.time()
+            try:
+                return fn(*a, **kw)
+            finally:
+                timing[key] += time.time() - start
+
+        return wrapper
+
+    retriever.search_for_step = timed(retriever.search_for_step, "search_seconds")
+    llm.generate = timed(llm.generate, "llm_seconds")
+
     def answer(q):
+        for key in timing:
+            timing[key] = 0.0
         # The whole ReAct loop for one question. If no round has a valid action this raises an error and the run
         # stops, as in the official code; submitting again continues after the finished questions.
         # 一道题的完整 ReAct 循环。如果所有轮次都没有有效动作，这里会报错、运行停止，与官方一致；
@@ -418,6 +439,7 @@ def make_react(args, llm, logger):
             "num_searches": len(searches),
             "forced_finish": react.forced_finish,
             **react.usage,
+            **{key: round(value, 2) for key, value in timing.items()},
         }
         # Official: entity recall only when there was a search and the question has qrels; in the summary,
         # questions without it count as 0. "entity_recall" uses the whole merged ranking (no cut-off).
@@ -476,6 +498,11 @@ def summarize(records, method, tolerances):
         summary["forced_finish"] = sum(r["forced_finish"] for r in records)
         summary["mean_num_searches"] = sum(r["num_searches"] for r in records) / n
         summary["mean_llm_calls"] = sum(r["llm_calls"] for r in records) / n
+        # Older records have no timing fields; average over those that do.   旧记录没有计时字段；只对有的取平均。
+        for key in ("search_seconds", "llm_seconds"):
+            timed_records = [r[key] for r in records if key in r]
+            if timed_records:
+                summary[f"mean_{key}"] = sum(timed_records) / len(timed_records)
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:
