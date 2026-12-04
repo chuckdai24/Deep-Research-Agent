@@ -118,9 +118,19 @@ class DenseRetriever:
     FAISS 索引 + "位置 -> 段落 id"映射表，可以直接用文字检索。
     """
 
-    def __init__(self, index_path, passage_ids, encoder):
+    def __init__(self, index_path, passage_ids, encoder, num_threads=None):
+        """
+        num_threads: CPU threads for FAISS search (None = FAISS's default). Needed with vLLM: when it starts
+            its worker processes, vLLM sets OMP_NUM_THREADS=1 in this process if it is unset, and FAISS
+            then searches with one core (job 12627045: ~170 s per ReAct question instead of 23 s).
+            FAISS 检索用的 CPU 线程数（None = FAISS 默认值）。用 vLLM 时需要：vLLM 启动工作进程时，如果没有设置
+            OMP_NUM_THREADS，会在本进程里把它设成 1，FAISS 于是只用一个核检索（作业 12627045：ReAct 每题约 170 秒，
+            HF 版是 23 秒）。
+        """
         import faiss
 
+        if num_threads:
+            faiss.omp_set_num_threads(num_threads)
         self.index = faiss.read_index(str(index_path))  # reads the whole index into memory (18 GB) / 整个读进内存
         self.passage_ids = passage_ids
         self.encoder = encoder

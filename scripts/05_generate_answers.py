@@ -58,6 +58,7 @@ Usage / 用法：
 
 import argparse
 import json
+import os
 import time
 from collections import Counter
 from pathlib import Path
@@ -384,8 +385,13 @@ def make_react(args, llm, logger):
     encoder = ContrieverEncoder(
         args.retriever_model, max_length=config.QUERY_MAX_LENGTH, use_fp16=config.QUERY_USE_FP16
     )
-    logger.info("Loading index %s", args.index_path)
-    dense = DenseRetriever(args.index_path, passage_ids, encoder)
+    # FAISS threads = CPUs this job may use (on SLURM: --cpus-per-task). Set explicitly because vLLM lowers
+    # them to 1 (see DenseRetriever).
+    # FAISS 线程数 = 本作业能用的 CPU 数（SLURM 上即 --cpus-per-task）。要明确设置，因为 vLLM 会把它降到 1
+    # （见 DenseRetriever）。
+    num_threads = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+    logger.info("Loading index %s (FAISS threads: %d)", args.index_path, num_threads)
+    dense = DenseRetriever(args.index_path, passage_ids, encoder, num_threads=num_threads)
     logger.info("Index vectors: %d", dense.index.ntotal)
     corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache)
     retriever = StepRetriever(dense, corpus, topk=args.topk, eval_k=args.eval_k)
