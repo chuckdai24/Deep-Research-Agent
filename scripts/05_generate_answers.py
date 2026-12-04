@@ -144,6 +144,13 @@ def parse_args():
         "/ ReAct：每次 Search 为评估检索多少个（官方：1000）",
     )
     parser.add_argument(
+        "--faiss_threads",
+        type=int,
+        default=None,
+        help="react: CPU threads for FAISS search (default: all CPUs of the job) "
+        "/ ReAct：FAISS 检索用的 CPU 线程数（默认：作业的全部 CPU）",
+    )
+    parser.add_argument(
         "--runs_dir",
         type=Path,
         default=config.RUNS_DIR,
@@ -389,7 +396,13 @@ def make_react(args, llm, logger):
     # them to 1 (see DenseRetriever).
     # FAISS 线程数 = 本作业能用的 CPU 数（SLURM 上即 --cpus-per-task）。要明确设置，因为 vLLM 会把它降到 1
     # （见 DenseRetriever）。
-    num_threads = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+    # With vLLM, using all CPUs made each search ~12x slower than with HF (jobs 12640782 vs 12640783, 16 s vs
+    # 1.3 s), probably because vLLM's processes also use CPU; --faiss_threads leaves some for them.
+    # 用 vLLM 时，用满全部 CPU 让每次检索比 HF 慢约 12 倍（作业 12640782 与 12640783，16 秒对 1.3 秒），
+    # 可能是因为 vLLM 的进程也在占用 CPU；--faiss_threads 可以给它们留一些。
+    num_threads = args.faiss_threads or (
+        len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+    )
     logger.info("Loading index %s (FAISS threads: %d)", args.index_path, num_threads)
     dense = DenseRetriever(args.index_path, passage_ids, encoder, num_threads=num_threads)
     logger.info("Index vectors: %d", dense.index.ntotal)
