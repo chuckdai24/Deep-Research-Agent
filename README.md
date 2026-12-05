@@ -40,16 +40,23 @@ top-50 passages in the prompt. ReAct: the model searches while it reasons, top-3
 | Method | Run | Retriever | Reader dtype | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Single retrieval | Paper, Table 8 | E5 | bf16 | 3.42 | – | – | 7.00 | 8.82 | 14.47 | 24.32 |
-| Single retrieval | Ours, csedu | Contriever | fp16 | 2.07 | 3.74 | 4.53 | 5.09 | 6.20 | 11.13 | 18.52 |
+| Single retrieval | Ours, csedu, HF | Contriever | fp16 | 2.07 | 3.74 | 4.53 | 5.09 | 6.20 | 11.13 | 18.52 |
+| Single retrieval | Ours, csedu, vLLM | Contriever | fp16 | 2.31 | 4.61 | 5.64 | 5.96 | 6.76 | 10.25 | 17.17 |
 | ReAct | Paper, Table 8 | E5 | bf16 | 4.53 | – | – | 15.58 | 17.01 | 24.32 | 38.79 |
-| ReAct | Ours, csedu | Contriever | fp16 | 4.29 | 9.06 | 12.64 | 13.28 | 14.31 | 19.24 | 29.33 |
+| ReAct | Ours, csedu, HF | Contriever | fp16 | 4.29 | 9.06 | 12.64 | 13.28 | 14.31 | 19.24 | 29.33 |
+| ReAct | Ours, csedu, vLLM | Contriever | fp16 | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
 
-Ours, both methods: 1258 queries, 2× RTX 2080 Ti, temperature 0.7, one run each.
+Ours, all runs: 1258 queries, 2× RTX 2080 Ti, temperature 0.7, one run each. HF = HuggingFace transformers
+(`--backend hf`, model split over the 2 GPUs); vLLM = vLLM 0.10.1.1 (`--backend vllm`, tensor parallel over the
+2 GPUs). Model, prompts, retriever and settings are the same; the sampled outputs differ because vLLM uses its own
+random number generator.
 
-- Single retrieval: 581 outputs without an `<answer>` tag (scored as wrong, as in the official code);
-  1 output cut off at `max_new_tokens=1024`; 3.3 s per query.
-- ReAct: 2.67 searches and 4.59 LLM calls per query on average; 6 queries finished without searching;
-  0 queries reached the 20-step limit (forced finish); 23.0 s per query; the full run took 8 h 08 min.
+| Run | Details |
+|---|---|
+| Single retrieval, HF (job 12325041) | 581 outputs without an `<answer>` tag (scored as wrong, as in the official code); 1 output cut off at `max_new_tokens=1024`; 3.3 s per query |
+| Single retrieval, vLLM (job 12627043) | 625 outputs without an `<answer>` tag; 1 output cut off; 64 queries per batch; 1.57 s per query; the full run took 39 min |
+| ReAct, HF (job 12432387) | 2.67 searches and 4.59 LLM calls per query on average; 6 queries finished without searching; 0 forced finishes (20-step limit); 23.0 s per query; the full run took 8 h 08 min |
+| ReAct, vLLM (job 12642650) | 3.12 searches and 5.25 LLM calls per query on average; 3 queries finished without searching; 5 forced finishes; 15.0 s per query (retrieval 2.4 s, LLM 12.7 s); the full run took 5 h 44 min |
 
 Entity-level recall (%) of the passages retrieved by ReAct. The rankings of all Search steps of a query are
 merged by rank (rank 1 of every step, then rank 2, ...; duplicates skipped), as in the official
@@ -57,7 +64,8 @@ merged by rank (rank 1 of every step, then rank 2, ...; duplicates skipped), as 
 
 | Run | R@3 | R@10 | R@100 | R@1000 | All |
 |---|---|---|---|---|---|
-| ReAct, ours, csedu | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
+| ReAct, ours, csedu, HF | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
+| ReAct, ours, csedu, vLLM | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 
 ### Quick start (csedu cluster)
 
@@ -81,6 +89,10 @@ cat results/generation/single_retrieval_qwen7b_fp16_summary.json
 sbatch --time=01:00:00 cluster/step1_2_react.sbatch --limit 3 --output results/generation/react_test.jsonl
 sbatch cluster/step1_2_react.sbatch                                         # all queries
 cat results/generation/react_qwen7b_fp16_summary.json
+
+# vLLM backend (separate venv, once: bash cluster/setup_vllm.sh); output names get the suffix _vllm
+sbatch cluster/step1_2_single_retrieval.sbatch --backend vllm
+sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm   # needs more memory, see below
 ```
 
 Script 05 resumes like the official code: questions already in the output file are skipped, so a stopped job
@@ -115,6 +127,8 @@ To use other locations, export the variable before running `setup.sh` or sourcin
 | `csedu-large` | — | 2 days |
 
 Step 03 loads the full index into memory (about 21 GB in total), so the Step 1.1 job uses `csedu-normal` with 30 GB.
+ReAct with vLLM needs more: with the 30 GB limit each search took about 16 s instead of 1.3 s (job 12640782);
+with `--qos=csedu-large --mem=60G` it took 1.3 s (job 12642603). The full run (job 12642650) peaked at about 20 GB.
 Jobs run with `HF_HUB_OFFLINE=1`; models must be downloaded on the login node first.
 
 ### Running locally
@@ -216,23 +230,30 @@ Top-50 段落放进 prompt。ReAct：模型边推理边检索，每个 Search �
 | 方法 | 运行 | 检索模型 | 阅读器精度 | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 单次检索 | 论文 Table 8 | E5 | bf16 | 3.42 | – | – | 7.00 | 8.82 | 14.47 | 24.32 |
-| 单次检索 | 本组，csedu | Contriever | fp16 | 2.07 | 3.74 | 4.53 | 5.09 | 6.20 | 11.13 | 18.52 |
+| 单次检索 | 本组，csedu，HF | Contriever | fp16 | 2.07 | 3.74 | 4.53 | 5.09 | 6.20 | 11.13 | 18.52 |
+| 单次检索 | 本组，csedu，vLLM | Contriever | fp16 | 2.31 | 4.61 | 5.64 | 5.96 | 6.76 | 10.25 | 17.17 |
 | ReAct | 论文 Table 8 | E5 | bf16 | 4.53 | – | – | 15.58 | 17.01 | 24.32 | 38.79 |
-| ReAct | 本组，csedu | Contriever | fp16 | 4.29 | 9.06 | 12.64 | 13.28 | 14.31 | 19.24 | 29.33 |
+| ReAct | 本组，csedu，HF | Contriever | fp16 | 4.29 | 9.06 | 12.64 | 13.28 | 14.31 | 19.24 | 29.33 |
+| ReAct | 本组，csedu，vLLM | Contriever | fp16 | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
 
-本组（两种方法相同）：1258 题，2 块 RTX 2080 Ti，温度 0.7，各运行一次。
+本组（所有运行相同）：1258 题，2 块 RTX 2080 Ti，温度 0.7，各运行一次。HF = HuggingFace transformers
+（`--backend hf`，模型分在 2 块 GPU 上）；vLLM = vLLM 0.10.1.1（`--backend vllm`，在 2 块 GPU 上张量并行）。
+模型、prompt、检索器和各项设置相同；因为 vLLM 用自己的随机数生成器，采样出的输出不同。
 
-- 单次检索：581 题输出中没有 `<answer>` 标签（与官方代码一致，按答错计）；
-  1 题达到 `max_new_tokens=1024` 被截断；每题 3.3 秒。
-- ReAct：平均每题检索 2.67 次、调用 LLM 4.59 次；6 题没有检索就结束；
-  0 题达到 20 步上限（强制作答）；每题 23.0 秒；全量运行用时 8 小时 08 分。
+| 运行 | 细节 |
+|---|---|
+| 单次检索，HF（作业 12325041） | 581 题输出中没有 `<answer>` 标签（与官方代码一致，按答错计）；1 题达到 `max_new_tokens=1024` 被截断；每题 3.3 秒 |
+| 单次检索，vLLM（作业 12627043） | 625 题没有 `<answer>` 标签；1 题被截断；每批 64 题；每题 1.57 秒；全量用时 39 分钟 |
+| ReAct，HF（作业 12432387） | 平均每题检索 2.67 次、调用 LLM 4.59 次；6 题没有检索就结束；0 题强制作答（20 步上限）；每题 23.0 秒；全量用时 8 小时 08 分 |
+| ReAct，vLLM（作业 12642650） | 平均每题检索 3.12 次、调用 LLM 5.25 次；3 题没有检索就结束；5 题强制作答；每题 15.0 秒（检索 2.4 秒、LLM 12.7 秒）；全量用时 5 小时 44 分 |
 
 ReAct 检索到的段落的实体级召回（%）。每题所有 Search 步骤的排名按名次交错合并（各步第 1 名，再各步第 2 名……；
 重复的跳过），与官方 `_interleave_rank_lists_with_dedup` 一致；没有检索的题按 0 计。"全部"是合并列表全部结果上的召回。
 
 | 运行 | R@3 | R@10 | R@100 | R@1000 | 全部 |
 |---|---|---|---|---|---|
-| ReAct，本组，csedu | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
+| ReAct，本组，csedu，HF | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
+| ReAct，本组，csedu，vLLM | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 
 ### 快速开始（csedu 集群）
 
@@ -256,6 +277,10 @@ cat results/generation/single_retrieval_qwen7b_fp16_summary.json
 sbatch --time=01:00:00 cluster/step1_2_react.sbatch --limit 3 --output results/generation/react_test.jsonl
 sbatch cluster/step1_2_react.sbatch                                         # 全部题目
 cat results/generation/react_qwen7b_fp16_summary.json
+
+# vLLM 后端（单独的 venv，一次性：bash cluster/setup_vllm.sh）；输出文件名加后缀 _vllm
+sbatch cluster/step1_2_single_retrieval.sbatch --backend vllm
+sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm   # 需要更多内存，见下文
 ```
 
 脚本 05 和官方代码一样支持断点续跑：输出文件里已有的题会被跳过，所以作业停止后用同样的命令再提交一次即可。
@@ -289,6 +314,8 @@ venv 在 `$MYDATA/venv`；第一次运行 03 时生成的段落 id 映射表在 
 | `csedu-large` | — | 2 天 |
 
 03 会把整个索引读进内存（总共约 21 GB），所以 Step 1.1 的作业用 `csedu-normal`、30 GB。
+用 vLLM 跑 ReAct 需要更多内存：30 GB 上限下每次检索约 16 秒，而不是 1.3 秒（作业 12640782）；
+用 `--qos=csedu-large --mem=60G` 时为 1.3 秒（作业 12642603）。全量运行（作业 12642650）内存峰值约 20 GB。
 作业设置了 `HF_HUB_OFFLINE=1`，模型要先在登录节点上下载好。
 
 ### 本地运行
