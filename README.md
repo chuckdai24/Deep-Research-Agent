@@ -32,7 +32,6 @@ Course project for Information Retrieval (NWI-I00041, Radboud University), based
 |---|---|---|---|---|---|---|
 | Paper, Table 4 | full | — | 0.80 | 2.32 | 8.65 | 26.82 |
 | Ours, csedu | partial | official (HF `mahtaa/trqa_experiments`) | 0.93 | 2.18 | 8.39 | 26.30 |
-| Ours, local | partial | built with the official `index_builder.py` | 0.93 | 2.18 | 8.39 | 26.31 |
 
 **Step 1.2** — Qwen2.5-7B-Instruct reader on Wiki2 test, partial corpus (%). Single retrieval: one search,
 top-50 passages in the prompt. ReAct: the model searches while it reasons, top-3 passages per Search step.
@@ -222,7 +221,6 @@ Run all three before committing. Settings are in `pyproject.toml`.
 |---|---|---|---|---|---|---|
 | 论文 Table 4 | 完整 | — | 0.80 | 2.32 | 8.65 | 26.82 |
 | 本组，csedu | partial | 官方（HF `mahtaa/trqa_experiments`） | 0.93 | 2.18 | 8.39 | 26.30 |
-| 本组，本地 | partial | 用官方 `index_builder.py` 自建 | 0.93 | 2.18 | 8.39 | 26.31 |
 
 **Step 1.2**：阅读器 Qwen2.5-7B-Instruct，Wiki2 测试集，partial 语料（%）。单次检索：检索一次，
 Top-50 段落放进 prompt。ReAct：模型边推理边检索，每个 Search 步骤给 Top-3 段落。
