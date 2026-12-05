@@ -9,6 +9,7 @@ cluster (where the terminal may be gone) can still be inspected afterwards.
 """
 
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -22,13 +23,19 @@ def setup_logging(name, log_dir, level=logging.INFO):
     Configure logging for one script run and return its logger.
     为一次脚本运行设置日志，返回该脚本的 logger。
 
-    Log file: <log_dir>/<name>_<YYYYmmdd-HHMMSS>.log
+    Log file: <log_dir>/<name>_<YYYYmmdd-HHMMSS>_<run id>.log, where the run id is the SLURM job id on the
+    cluster (e.g. job12627043) and the process id elsewhere (e.g. pid4242). Without it, two jobs started in the
+    same second wrote into one file (jobs 12627043 and 12627044).
+    日志文件：<log_dir>/<name>_<YYYYmmdd-HHMMSS>_<运行编号>.log，运行编号在集群上是 SLURM 作业号（如 job12627043），
+    其他地方是进程号（如 pid4242）。没有它时，同一秒启动的两个作业写进了同一个文件（作业 12627043 和 12627044）。
     Uncaught exceptions are also written to the log file with their traceback.
     未捕获的异常（含 traceback）也会写进日志文件。
     """
     log_dir = Path(log_dir)
     log_dir.mkdir(parents=True, exist_ok=True)
-    log_path = log_dir / f"{name}_{datetime.now():%Y%m%d-%H%M%S}.log"
+    job_id = os.environ.get("SLURM_JOB_ID")
+    run_id = f"job{job_id}" if job_id else f"pid{os.getpid()}"
+    log_path = log_dir / f"{name}_{datetime.now():%Y%m%d-%H%M%S}_{run_id}.log"
 
     formatter = logging.Formatter(LOG_FORMAT, DATE_FORMAT)
     console_handler = logging.StreamHandler(sys.stdout)

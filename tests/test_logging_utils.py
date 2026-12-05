@@ -5,6 +5,7 @@ logging_utils.py 的单元测试：日志同时写入文件、重复调用不重
 
 import argparse
 import logging
+import os
 import sys
 
 import pytest
@@ -45,6 +46,21 @@ def test_messages_go_to_timestamped_file(tmp_path):
     assert name.startswith("03_retrieve_") and name.endswith(".log")
     assert "INFO 03_retrieve: R@3: 0.93" in text
     assert "INFO dra.data: from a library module" in text
+
+
+def test_file_name_has_slurm_job_id(tmp_path, monkeypatch):
+    # Two jobs started in the same second must not share a log file.   同一秒启动的两个作业不能共用一个日志文件。
+    monkeypatch.setenv("SLURM_JOB_ID", "12627043")
+    setup_logging("05_generate_answers", tmp_path)
+    name, _ = read_single_log(tmp_path)
+    assert name.endswith("_job12627043.log")
+
+
+def test_file_name_has_process_id_outside_slurm(tmp_path, monkeypatch):
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)
+    setup_logging("05_generate_answers", tmp_path)
+    name, _ = read_single_log(tmp_path)
+    assert name.endswith(f"_pid{os.getpid()}.log")
 
 
 def test_calling_twice_does_not_duplicate_handlers(tmp_path):
