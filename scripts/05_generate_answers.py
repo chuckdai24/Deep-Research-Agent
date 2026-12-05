@@ -39,6 +39,15 @@ Outputs / 输出：
     <stem>_steps.jsonl          the full top-1000 ranking of every Search step, for analysing single steps
                                 每一个 Search 步骤各自完整的前 1000 名，用于逐步分析
 
+Phase 2 switches for react (all off = official ReAct; see methods/react.py):
+ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）：
+    --memory                 memory block at the end of the prompt / prompt 末尾的记忆块
+    --skip_seen passage      never show a passage twice / 同一段落不展示两次
+    --controller redirect    redirect after --stagnation_k searches without a new entity, then stop
+                             连续 --stagnation_k 次检索没有新实体就 redirect，之后仍没有就停止
+    Dev subset (200 validation questions, scripts/make_dev_subset.py) / dev 子集（200 道验证集题目）：
+    --queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt
+
 Backend (--backend) / 后端（--backend）：
     hf     HuggingFace transformers (llm.py), one question at a time; used for all Phase 1 results.
            HuggingFace transformers（llm.py），一次一题；Phase 1 的结果都用它。
@@ -70,6 +79,7 @@ from dra.data import load_passages, load_qrels, load_queries, read_trec_run
 from dra.evaluation import entity_recall_at_k, load_official_answer_metric, score_answer, summarize_answer_scores
 from dra.llm import DTYPES, LLM, extract_tag, parse_answer, resolve_dtype
 from dra.logging_utils import log_args, setup_logging
+from dra.methods.react import CONTROLLERS, SKIP_SEEN
 from dra.utils import set_seed
 
 METHODS = ("single_retrieval", "react")
@@ -149,6 +159,34 @@ def parse_args():
         default=None,
         help="react: CPU threads for FAISS search (default: all CPUs of the job) "
         "/ ReAct：FAISS 检索用的 CPU 线程数（默认：作业的全部 CPU）",
+    )
+    # --- react, Phase 2 switches (all off = official ReAct) / ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct）---
+    parser.add_argument(
+        "--memory",
+        action="store_true",
+        help="react: memory block (passages shown so far, by entity) at the end of the prompt "
+        "/ ReAct：在 prompt 末尾加记忆块（按实体列出已展示的段落）",
+    )
+    parser.add_argument(
+        "--skip_seen",
+        choices=SKIP_SEEN,
+        default="none",
+        help="react: 'passage' = never show a passage twice, show the next-ranked ones "
+        "/ ReAct：'passage' = 同一段落不展示两次，改为展示排名靠后的",
+    )
+    parser.add_argument(
+        "--controller",
+        choices=CONTROLLERS,
+        default="none",
+        help="react: 'redirect' = redirect after --stagnation_k searches without a new entity, stop if the next "
+        "search has none either / ReAct：'redirect' = 连续 --stagnation_k 次检索没有新实体就 redirect，"
+        "下一次仍没有就停止",
+    )
+    parser.add_argument(
+        "--stagnation_k",
+        type=int,
+        default=config.REACT_STAGNATION_K,
+        help="react: searches in a row without a new entity before a redirect / ReAct：触发 redirect 的连续次数",
     )
     parser.add_argument(
         "--runs_dir",
@@ -408,7 +446,22 @@ def make_react(args, llm, logger):
     logger.info("Index vectors: %d", dense.index.ntotal)
     corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache)
     retriever = StepRetriever(dense, corpus, topk=args.topk, eval_k=args.eval_k)
-    react = ReAct(llm, retriever, max_iter=args.max_iter)
+    react = ReAct(
+        llm,
+        retriever,
+        max_iter=args.max_iter,
+        memory=args.memory,
+        skip_seen=args.skip_seen,
+        controller=args.controller,
+        stagnation_k=args.stagnation_k,
+    )
+    logger.info(
+        "ReAct switches: memory=%s, skip_seen=%s, controller=%s, stagnation_k=%d",
+        args.memory,
+        args.skip_seen,
+        args.controller,
+        args.stagnation_k,
+    )
     # Relevant passages per question, for entity recall of the merged ranking (as in the official code).
     # 每题的相关段落，用于计算合并排序的实体召回（与官方一致）。
     qrels = load_qrels(args.qrels)
@@ -451,6 +504,15 @@ def make_react(args, llm, logger):
             "llm_outputs": react.llm_outputs,
             "num_searches": len(searches),
             "forced_finish": react.forced_finish,
+            # Phase 2 analysis (computed whatever the switches): why the question ended, the controller's
+            # redirects, and per Search the shown passages, how many new entities they had and what the
+            # controller did.
+            # Phase 2 分析用（不论开关如何都会计算）：结束原因、控制器的 redirect 次数，以及每次 Search 展示的段落、
+            # 其中新实体的个数和控制器的动作。
+            "finish_reason": react.finish_reason,
+            "num_redirects": react.num_redirects,
+            "redirect_successes": react.redirect_successes,
+            "search_log": react.search_log,
             **react.usage,
             **{key: round(value, 2) for key, value in timing.items()},
         }
@@ -516,6 +578,18 @@ def summarize(records, method, tolerances):
             timed_records = [r[key] for r in records if key in r]
             if timed_records:
                 summary[f"mean_{key}"] = sum(timed_records) / len(timed_records)
+        # Phase 2 fields (older records have none).   Phase 2 的字段（旧记录没有）。
+        phase2 = [r for r in records if "finish_reason" in r]
+        if phase2:
+            summary["finish_reasons"] = dict(Counter(r["finish_reason"] for r in phase2))
+            summary["mean_redirects"] = sum(r["num_redirects"] for r in phase2) / len(phase2)
+            summary["redirect_successes"] = sum(r["redirect_successes"] for r in phase2)
+            searches = [s for r in phase2 for s in r["search_log"]]
+            if searches:
+                # In %, like the other rates.   百分比，与其他比例一致。
+                summary["searches_without_new_entity"] = (
+                    100 * sum(s["new_entities"] == 0 for s in searches) / len(searches)
+                )
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:

@@ -212,16 +212,24 @@ class StepRetriever:
             f"corpus lines ({len(corpus_reader)}) do not match index size ({dense_retriever.index.ntotal})"
         )
 
-    def search_for_step(self, query):
+    def search_for_step(self, query, exclude=None):
         """
         Returns (docs, ranked) / 返回 (docs, ranked)：
             docs    the top topk passage records, e.g. {"id", "title", "section", "contents"}  (for the LLM)
                     前 topk 个段落记录（交给 LLM）
             ranked  [(passage_id, score), ...] for the top eval_k, highest first  (for evaluation)
                     前 eval_k 个的 [(段落 id, 分数), ...]，分数从高到低（用于评估）
+
+        exclude: passage ids that must not be shown again (Phase 2, --skip_seen passage). The ranking is walked
+            from the top and these are skipped, so docs are the topk highest-ranked passages not in exclude
+            (fewer if the eval_k results run out). ranked is not affected.
+            不能再展示的段落 id（Phase 2，--skip_seen passage）。从排名最高处往下找并跳过它们，所以 docs 是不在
+            exclude 里的排名最高的 topk 个（eval_k 个结果都用完了就少于 topk 个）。ranked 不受影响。
         """
         hits = self.dense.search_positions([query], k=self.eval_k, batch_size=1)[0]
         ranked = [(self.dense.passage_ids[pos], score) for pos, score in hits]
+        if exclude:
+            hits = [(pos, score) for pos, score in hits if self.dense.passage_ids[pos] not in exclude]
         docs = []
         for pos, _score in hits[: self.topk]:
             doc = self.corpus.get(pos)

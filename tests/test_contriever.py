@@ -114,3 +114,19 @@ def test_step_retriever_corpus_size_must_match_index(index_path, tmp_path):
     dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({}))
     with pytest.raises(AssertionError):
         StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"))
+
+
+def test_step_retriever_skips_excluded_passages(index_path, tmp_path):
+    # Phase 2 --skip_seen passage: excluded passages are skipped for the LLM, the ranking stays complete.
+    # Phase 2 --skip_seen passage：交给 LLM 的段落跳过被排除的，排序仍然完整。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=3)
+
+    docs, ranked = retriever.search_for_step("q", exclude={"b-1"})
+    assert [d["id"] for d in docs] == ["c-1"]
+    assert [doc_id for doc_id, _ in ranked] == ["b-1", "c-1", "a-1"]
+
+    # Everything excluded: no passages, no error.   全部被排除：没有段落，也不报错。
+    docs, _ = retriever.search_for_step("q", exclude={"a-1", "b-1", "c-1"})
+    assert docs == []

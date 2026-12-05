@@ -67,3 +67,65 @@ Thought can reason about the current situation, and Action can be three types:
 (2) Lookup[keyword], which returns the next sentence containing keyword in the current passage.
 (3) Finish[answer], which returns the answer and finishes the task.
 Here are some examples.\n"""
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 additions to the ReAct prompt (our method; the official prompt has none of these).
+# The wording was decided by the group; with all switches off the prompt is exactly the official one.
+# Phase 2 对 ReAct prompt 的补充（我们的方法；官方 prompt 里没有）。措辞由小组决定；所有开关关闭时 prompt 与官方完全相同。
+# ---------------------------------------------------------------------------
+
+# --memory: one sentence added to the instruction, after the three actions.
+# --memory：在指令里三种动作之后加的一句。
+REACT_MEMORY_LINE = "Memory lists the documents that have already been shown.\n"
+
+# --controller redirect: added once, at the end of the prompt, after k searches in a row without a new entity.
+# --controller redirect：连续 k 次检索都没有新实体后，在 prompt 末尾加一次。
+REACT_REDIRECT = """Your last {k} searches returned no new entities.
+Do not repeat or paraphrase earlier queries.
+Before answering, try ONE different search that could reveal entities not yet seen, for example:
+- search a different part of the question's condition,
+- use a synonym, a related category, or a list-style query (e.g. "list of ..."),
+- narrow down to a sub-group (a time period, a region, a type).
+"""
+
+
+def react_instruction(memory=False):
+    """
+    The ReAct instruction; with memory=True the memory sentence is inserted before "Here are some examples."
+    ReAct 指令；memory=True 时在 "Here are some examples." 之前插入记忆那一句。
+    """
+    if not memory:
+        return REACT_INSTRUCTION
+    anchor = "Here are some examples.\n"
+    assert REACT_INSTRUCTION.endswith(anchor)
+    return REACT_INSTRUCTION[: -len(anchor)] + REACT_MEMORY_LINE + anchor
+
+
+def passage_title(doc):
+    """
+    Title of a passage record, the same way format_passages finds it ("title" field, else first line of contents).
+    段落记录的标题，取法与 format_passages 相同（有 "title" 字段就用它，否则取 contents 的第一行）。
+    """
+    return doc["title"] if "title" in doc else doc["contents"].split("\n")[0]
+
+
+def format_memory(memory):
+    """
+    The memory block put at the end of the prompt.
+    放在 prompt 末尾的记忆块。
+
+    memory: {entity id: {"title": str, "passage_ids": [str, ...]}}, in the order the entities were first shown.
+            {实体 id: {"title": 标题, "passage_ids": [段落 id, ...]}}，按实体第一次展示的顺序。
+    Returns e.g. / 例如返回：
+        Memory:
+        - Coatesia: 64500018-0003
+        - Rheban, Tasmania: 64500020-0001, 64500020-0002
+    An empty memory gives "" (no block before the first search).   记忆为空时返回 ""（第一次检索前没有记忆块）。
+    """
+    if not memory:
+        return ""
+    lines = ["Memory:"]
+    for entry in memory.values():
+        lines.append(f"- {entry['title']}: {', '.join(entry['passage_ids'])}")
+    return "\n".join(lines) + "\n"

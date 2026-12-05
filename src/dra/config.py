@@ -34,6 +34,18 @@ OFFICIAL_GEN_METRICS = OFFICIAL_REPO / "c5_task_evaluation" / "metrics" / "gener
 QUERIES_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "test" / "queries_wiki2_test.jsonl"
 QRELS_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "test" / "trec_qrels_wiki2_test.txt"
 
+# wiki2 validation set (1083 questions) and the Phase 2 dev subset: 200 of them, drawn once with a fixed seed
+# by scripts/make_dev_subset.py and committed in dev/, so every run uses the same 200 questions.
+# wiki2 验证集（1083 题）和 Phase 2 的 dev 子集：用固定种子从中抽一次 200 题（scripts/make_dev_subset.py），
+# 提交在 dev/ 里，所以每次运行用的都是同样的 200 题。
+VAL_QUERIES_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "validation" / "queries_wiki2_val.jsonl"
+VAL_QRELS_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "validation" / "trec_qrels_wiki2_val.txt"
+DEV_DIR = REPO_ROOT / "dev"
+DEV_QUERIES_PATH = DEV_DIR / "queries_wiki2_dev200.jsonl"
+DEV_QRELS_PATH = DEV_DIR / "trec_qrels_wiki2_dev200.txt"
+DEV_SIZE = 200
+DEV_SEED = 42
+
 # Data directory for large files (corpus and index, tens of GB), not tracked by git.
 # Default: data/ inside the repo. If the data is elsewhere, set the environment variable TRQA_DATA_DIR
 # to point there instead of copying it.
@@ -140,6 +152,9 @@ VLLM_BATCH_SIZE = 64
 # 用于检索评估（--retrieval_eval_ks）。
 REACT_MAX_ITER = 20
 REACT_TOPK = 3
+# Phase 2 controller: Search steps in a row without a new entity before a redirect (05 --stagnation_k).
+# Phase 2 控制器：连续多少次 Search 没有新实体就 redirect（05 --stagnation_k）。
+REACT_STAGNATION_K = 2
 
 # Answer scoring, same as the official run_evalution.py (line 331 and soft_exact_match(decimals=3)):
 # exact match plus soft match at these tolerances (%). Table 8 reports 10/20/50/90.

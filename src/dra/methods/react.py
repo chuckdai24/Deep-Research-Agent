@@ -48,7 +48,11 @@ Quirks of the official code that are kept on purpose / 有意保留的官方代�
 
 import re
 
-from ..prompts import REACT_INSTRUCTION, format_passages
+from ..evaluation import entity_id
+from ..prompts import REACT_REDIRECT, format_memory, format_passages, passage_title, react_instruction
+
+SKIP_SEEN = ("none", "passage")
+CONTROLLERS = ("none", "redirect")
 
 # The 6 few-shot examples ("webthink_simple6", from the original ReAct HotpotQA notebook),
 # copied character for character from the official ReAct_Model.__init__ (lines 277-405).
@@ -218,13 +222,46 @@ class ReAct:
                stop_sequences=...) -> text)
     retriever: dra.retrieval.StepRetriever (or anything with search_for_step(query) -> (docs, ranked))
     max_iter:  maximum number of rounds (official default 20)   最多轮数（官方默认 20）
+
+    Phase 2 switches (all off = the official ReAct, prompt for prompt; see tests/test_react.py):
+    Phase 2 的开关（全部关闭 = 官方 ReAct，prompt 逐字相同；见 tests/test_react.py）：
+    memory:        a "Memory:" block at the end of every prompt: the passages shown so far, grouped by entity
+                   ("- <title>: <passage ids>"), plus one sentence in the instruction. Rebuilt for every LLM
+                   call, not kept in the history; absent before the first search.
+                   每个 prompt 末尾加 "Memory:" 块：到目前为止展示过的段落，按实体分组（"- 标题: 段落 id"），
+                   并在指令里加一句。每次调用 LLM 时重新生成，不留在历史里；第一次检索前没有。
+    skip_seen:     "none" (official) or "passage": a Search never shows a passage that was already shown for
+                   this question; the next-ranked passages are shown instead.
+                   "none"（官方）或 "passage"：Search 不再展示这道题已经展示过的段落，改为展示排名靠后的段落。
+    controller:    "none" (official) or "redirect": after stagnation_k Search steps in a row without a new
+                   entity, the redirect text (prompts.REACT_REDIRECT) is added once at the end of the next prompt;
+                   if the next Search again shows no new entity, the agent is stopped and must answer (the same
+                   forced "Finish[" as at max_iter). A Search with a new entity resets the count, so redirect can
+                   happen again later. Only Search steps count (Lookup, Finish and invalid rounds do not).
+                   "none"（官方）或 "redirect"：连续 stagnation_k 次 Search 都没有新实体后，在下一次的 prompt 末尾加一次
+                   redirect 文字（prompts.REACT_REDIRECT）；如果接下来的 Search 仍然没有新实体，就停止并强制作答
+                   （与 max_iter 时相同的 "Finish["）。有新实体的 Search 会把计数清零，所以之后还可以再 redirect。
+                   只计 Search 步骤（Lookup、Finish 和无效的轮不算）。
+    stagnation_k:  see controller (default 2)   见 controller（默认 2）
+
+    "New entity": an entity (passage id prefix, evaluation.entity_id) of a shown passage that was not among the
+    entities of the passages shown before in this question. Computed for every Search, whatever the switches,
+    and logged in self.search_log.
+    "新实体"：展示的段落里，有实体（段落 id 前缀，evaluation.entity_id）不在这道题之前展示过的段落的实体里。
+    不论开关如何，每次 Search 都会计算，并记在 self.search_log 里。
     """
 
-    def __init__(self, llm, retriever, max_iter=20):
+    def __init__(self, llm, retriever, max_iter=20, memory=False, skip_seen="none", controller="none", stagnation_k=2):
+        if skip_seen not in SKIP_SEEN or controller not in CONTROLLERS:
+            raise ValueError(f"skip_seen must be one of {SKIP_SEEN}, controller one of {CONTROLLERS}")
         self.llm = llm
         self.retriever = retriever
         self.max_iter = max_iter
-        self.instruction = REACT_INSTRUCTION
+        self.memory = memory
+        self.skip_seen = skip_seen
+        self.controller = controller
+        self.stagnation_k = stagnation_k
+        self.instruction = react_instruction(memory)
         self.pattern_action = r"^(\w+)\[(.+?)\]$"
         self.current_step_template = (
             "Thought {iter_num}: {think}\nAction {iter_num}: {action_text}\nObservation {iter_num}: {observation}\n"
@@ -236,6 +273,89 @@ class ReAct:
         self.llm_outputs = []
         self.usage = None
         self.forced_finish = None
+        # Phase 2, per question (reset in inference).   Phase 2，每题的状态（在 inference 里重置）。
+        self.search_log = []  # one entry per Search: shown ids, new entities, controller action / 每次 Search 一条
+        self.finish_reason = None  # "model", "max_iter" or "controller"
+        self.num_redirects = 0
+        self.redirect_successes = 0  # redirects followed by a Search with a new entity / redirect 后找到了新实体
+
+    # ------------------------------------------------------------------
+    # Phase 2: memory, seen passages and the controller
+    # Phase 2：记忆、已展示的段落和控制器
+    # ------------------------------------------------------------------
+
+    def _reset_question_state(self):
+        self.shown_ids = set()  # passage ids shown so far / 已展示过的段落 id
+        self.seen_entities = set()  # their entities / 它们的实体
+        self.memory_entries = {}  # entity id -> {"title", "passage_ids"}, in first-shown order / 按首次展示顺序
+        self.stagnant = 0  # Search steps in a row without a new entity / 连续没有新实体的 Search 次数
+        self.redirect_pending = False  # add the redirect text to the next prompt / 下一次 prompt 要加 redirect
+        self.awaiting_redirect_result = (
+            False  # the next Search decides: continue or stop / 下一次 Search 决定继续还是停
+        )
+        self.search_log = []
+        self.num_redirects = 0
+        self.redirect_successes = 0
+
+    def _prompt_end(self, redirect=False):
+        """
+        Text added at the end of the prompt of an LLM call, before "Thought N:" or "Action N: Finish[":
+        the memory block (if memory is on) and the redirect text (only in the round right after a redirect).
+        Empty with all switches off.
+        每次调用 LLM 时加在 prompt 末尾（"Thought N:" 或 "Action N: Finish[" 之前）的文字：记忆块（开了记忆时）
+        和 redirect 文字（只在 redirect 之后紧接着的那一轮）。所有开关关闭时为空。
+        """
+        text = format_memory(self.memory_entries) if self.memory else ""
+        if redirect:
+            text += REACT_REDIRECT.format(k=self.stagnation_k)
+        return text
+
+    def _after_search(self, iter_num, docs):
+        """
+        Update the seen passages, the memory and the controller after a Search; returns the controller's action:
+        "none", "redirect" (add the redirect text to the next prompt) or "stop" (force the answer now).
+        每次 Search 之后更新已展示段落、记忆和控制器；返回控制器的动作："none"、"redirect"（下一次 prompt 加 redirect）
+        或 "stop"（现在就强制作答）。
+        """
+        ids = [d["id"] for d in docs]
+        new_entities = []
+        for doc in docs:
+            ent = entity_id(doc["id"])
+            if ent not in self.seen_entities and ent not in new_entities:
+                new_entities.append(ent)
+            entry = self.memory_entries.setdefault(ent, {"title": passage_title(doc), "passage_ids": []})
+            if doc["id"] not in entry["passage_ids"]:
+                entry["passage_ids"].append(doc["id"])
+        self.shown_ids.update(ids)
+        self.seen_entities.update(new_entities)
+
+        action = "none"
+        if self.controller == "redirect":
+            if new_entities:
+                if self.awaiting_redirect_result:
+                    self.redirect_successes += 1
+                self.awaiting_redirect_result = False
+                self.stagnant = 0
+            elif self.awaiting_redirect_result:
+                action = "stop"
+            else:
+                self.stagnant += 1
+                if self.stagnant >= self.stagnation_k:
+                    action = "redirect"
+                    self.num_redirects += 1
+                    self.redirect_pending = True
+                    self.awaiting_redirect_result = True
+                    self.stagnant = 0
+        self.search_log.append(
+            {
+                "step": iter_num,
+                "doc_ids": ids,
+                "new_entities": len(new_entities),
+                "stagnant": self.stagnant,
+                "controller": action,
+            }
+        )
+        return action
 
     def _generate(self, messages, stop_sequences, **gen_kwargs):
         """
@@ -313,7 +433,12 @@ class ReAct:
         Search：检索，并把段落正文存为 Lookup 用的"当前页面"。与官方一致，每个 "contents" 的第一行
         被当作标题去掉，各段落直接拼接、中间不加分隔。
         """
-        search_docs, ranked_list = self.retriever.search_for_step(search_query)
+        if self.skip_seen == "passage":
+            # Phase 2: do not show a passage again; the official call (below) is unchanged.
+            # Phase 2：不再展示已展示过的段落；官方的调用（下面）保持不变。
+            search_docs, ranked_list = self.retriever.search_for_step(search_query, exclude=set(self.shown_ids))
+        else:
+            search_docs, ranked_list = self.retriever.search_for_step(search_query)
         self.page = ""
         for doc in search_docs:
             content = doc["contents"]
@@ -399,18 +524,27 @@ class ReAct:
         self.llm_outputs = []
         self.usage = {"llm_calls": 0, "prompt_tokens": 0, "output_tokens": 0}
         self.forced_finish = False
+        self.finish_reason = None
+        self._reset_question_state()
+        controller_stop = False
 
         input_prompt = self.instruction + self.examples_text + f"Question: {question}\n"
 
         reasoning_path = []
         for iter_num in range(1, self.max_iter + 1):
+            # Phase 2: memory block / redirect text for this round's LLM calls ("" with all switches off).
+            # The redirect text is used in this round only.
+            # Phase 2：这一轮 LLM 调用用的记忆块 / redirect 文字（所有开关关闭时为 ""）。redirect 文字只用于这一轮。
+            prompt_end = self._prompt_end(redirect=self.redirect_pending)
+            self.redirect_pending = False
+
             # 1. Generate "Thought N: ... Action N: ...". The system message is empty, as in the official code
             #    (with no system message at all, Qwen's chat template would insert its default one).
             #    生成 "Thought N: ... Action N: ..."。与官方一致，system 消息为空
             #    （完全不给 system 消息的话，Qwen 的对话模板会自动加上它默认的那一句）。
             messages = [
                 {"role": "system", "content": ""},
-                {"role": "user", "content": input_prompt + f"Thought {iter_num}:"},
+                {"role": "user", "content": input_prompt + prompt_end + f"Thought {iter_num}:"},
             ]
             thought_action = self._generate(
                 messages,
@@ -433,7 +567,10 @@ class ReAct:
                 thought = thought_action.strip().split("\n")[0]
                 messages = [
                     {"role": "system", "content": ""},
-                    {"role": "user", "content": input_prompt + f"Thought {iter_num}: {thought}\nAction {iter_num}:"},
+                    {
+                        "role": "user",
+                        "content": input_prompt + prompt_end + f"Thought {iter_num}: {thought}\nAction {iter_num}:",
+                    },
                 ]
                 action = self._generate(messages, ["]\n", "]\n\n", " ]\n", " ]\n\n"], temperature=generation_temp)
 
@@ -458,6 +595,7 @@ class ReAct:
                     if ranked_list is not None:
                         step_entry["ranked_list"] = ranked_list
                     reasoning_path.append(step_entry)
+                    controller_stop = self._after_search(iter_num, docs) == "stop"  # Phase 2
                 elif action_type == "lookup":
                     reasoning_path.append(
                         {"think": thought, "action_type": action_type, "entity": action_entity, "observation": obs}
@@ -474,6 +612,12 @@ class ReAct:
                     iter_num=iter_num, think=thought, action_text=action_text, observation=obs
                 )
 
+                # Phase 2: the controller stops the agent. This round is already in the prompt, so the forced
+                # answer below sees the last search.
+                # Phase 2：控制器让智能体停下。这一轮已经接进 prompt，所以下面的强制作答能看到最后一次检索。
+                if controller_stop:
+                    break
+
         # No Finish: make the LLM write only the answer after "Finish[" (at most 32 tokens, stops at "]").
         # If no round had a valid action, action_type was never assigned and this line raises an error,
         # as in the official code (see the module docstring).
@@ -482,7 +626,7 @@ class ReAct:
         if action_type != "finish":
             messages = [
                 {"role": "system", "content": ""},
-                {"role": "user", "content": input_prompt + f"Action {iter_num + 1}: Finish["},
+                {"role": "user", "content": input_prompt + self._prompt_end() + f"Action {iter_num + 1}: Finish["},
             ]
             output_text = self._generate(messages, ["]", "] ", "]\n", "]\n ", "]\n\n", "]\n\n "], max_new_tokens=32)
             # Drop the last character (the closing "]"), as in the official code.
@@ -490,6 +634,9 @@ class ReAct:
             pred_answer = output_text[:-1]
             reasoning_path.append({"think": "", "prediction": pred_answer})
             self.forced_finish = True
+            self.finish_reason = "controller" if controller_stop else "max_iter"
+        else:
+            self.finish_reason = "model"
 
         return reasoning_path, pred_answer
 
