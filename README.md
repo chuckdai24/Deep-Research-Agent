@@ -91,19 +91,19 @@ Results on Wiki2 test (%), Qwen2.5-7B-Instruct fp16, vLLM, Contriever, 1258 quer
 
 | Configuration | Searches per query | Forced finishes | Redirects (followed by a new entity) | Searches without a new entity (%) | R@3 | R@10 | R@100 | R@1000 | All |
 |---|---|---|---|---|---|---|---|---|---|
-| Baseline | 3.12 | 5 | – | – | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
+| Baseline | 3.12 | 5 | – | 26.98 | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 | memory | 2.61 | 3 | – | 22.17 | 1.02 | 2.69 | 11.01 | 33.43 | 39.46 |
 | memory_skip | 2.58 | 4 | – | 3.54 | 1.05 | 2.88 | 11.37 | 33.80 | 40.12 |
 | memory_skip_redirect | 2.62 | 3 (2 at the 20-step limit, 1 by the controller) | 8 (7) | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
 
 R@k: entity-level recall of the merged ranking, as in the Step 1.2 recall table. "Searches without a new entity" is
-over all Search steps; it is only recorded by the Phase 2 code (`scripts/compare_runs.py` computes it for any run).
+over all Search steps; for the baseline it was computed by `scripts/compare_runs.py` from the passage ids in the results file (the Phase 1 code does not record it).
 
 | Run | Details |
 |---|---|
 | memory (job 12644520) | 13.7 s per query (retrieval 2.0 s, LLM 11.6 s); 4.91 LLM calls per query; the job took 5 h 06 min; peak memory about 20.5 GB |
 | memory_skip (job 12644521) | 13.5 s per query (retrieval 1.9 s, LLM 11.6 s); 4.87 LLM calls per query; the job took 5 h 05 min; peak memory about 20.2 GB |
-| memory_skip_redirect (jobs 12644522, 12647063) | The first job answered all 1258 queries but stopped with `OSError: [Errno 5] Input/output error` when the results file was closed, so the last query was not saved; the second job answered that query and stopped with the same error after saving it. The summary was then written from the 1258 saved records |
+| memory_skip_redirect (jobs 12644522, 12647063) | 13.6 s per query (retrieval 2.1 s, LLM 11.5 s); 4.84 LLM calls per query; the first job took 5 h 33 min; peak memory about 20.2 GB. The first job answered all 1258 queries but stopped with `OSError: [Errno 5] Input/output error` when the results file was closed, so the last query was not saved; the second job answered that query and stopped with the same error after saving it. The summary was then written from the 1258 saved records by running script 05 again on the login node (nothing left to answer) |
 
 `scripts/compare_runs.py` compares two results files question by question (counts, an exact McNemar test for EM
 and each SM tolerance, the searches of each question) and writes a Markdown report and a CSV file.
@@ -337,19 +337,19 @@ Wiki2 测试集结果（%），Qwen2.5-7B-Instruct fp16，vLLM，Contriever，12
 
 | 配置 | 每题检索次数 | 强制作答 | redirect 次数（之后有新实体） | 没有新实体的检索（%） | R@3 | R@10 | R@100 | R@1000 | 全部 |
 |---|---|---|---|---|---|---|---|---|---|
-| 基线 | 3.12 | 5 | – | – | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
+| 基线 | 3.12 | 5 | – | 26.98 | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 | memory | 2.61 | 3 | – | 22.17 | 1.02 | 2.69 | 11.01 | 33.43 | 39.46 |
 | memory_skip | 2.58 | 4 | – | 3.54 | 1.05 | 2.88 | 11.37 | 33.80 | 40.12 |
 | memory_skip_redirect | 2.62 | 3（2 题到 20 步上限，1 题由控制器停止） | 8（7） | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
 
 R@k：合并排名上的实体级召回，与 Step 1.2 的召回表相同。"没有新实体的检索"按全部 Search 步骤计算；
-只有 Phase 2 的代码会记录（`scripts/compare_runs.py` 可以对任何运行计算）。
+基线的数值由 `scripts/compare_runs.py` 根据结果文件里的段落 id 算出（Phase 1 的代码不记录这一项）。
 
 | 运行 | 细节 |
 |---|---|
 | memory（作业 12644520） | 每题 13.7 秒（检索 2.0 秒、LLM 11.6 秒）；每题调用 LLM 4.91 次；作业用时 5 小时 06 分；内存峰值约 20.5 GB |
 | memory_skip（作业 12644521） | 每题 13.5 秒（检索 1.9 秒、LLM 11.6 秒）；每题调用 LLM 4.87 次；作业用时 5 小时 05 分；内存峰值约 20.2 GB |
-| memory_skip_redirect（作业 12644522、12647063） | 第一个作业回答了全部 1258 题，但在关闭结果文件时报 `OSError: [Errno 5] Input/output error` 停止，最后一题没有保存；第二个作业回答了这一题，保存后同样报错停止。之后根据已保存的 1258 条记录写出汇总 |
+| memory_skip_redirect（作业 12644522、12647063） | 每题 13.6 秒（检索 2.1 秒、LLM 11.5 秒）；每题调用 LLM 4.84 次；第一个作业用时 5 小时 33 分；内存峰值约 20.2 GB。第一个作业回答了全部 1258 题，但在关闭结果文件时报 `OSError: [Errno 5] Input/output error` 停止，最后一题没有保存；第二个作业回答了这一题，保存后同样报错停止。之后在登录节点上再运行一次脚本 05（没有剩下的题），根据已保存的 1258 条记录写出汇总 |
 
 `scripts/compare_runs.py` 逐题比较两个结果文件（计数、EM 和每个 SM 容差的精确 McNemar 检验、每题的检索过程），
 写出一份 Markdown 报告和一个 CSV 文件。
