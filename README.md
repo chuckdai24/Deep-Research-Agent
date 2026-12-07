@@ -108,6 +108,16 @@ over all Search steps; for the baseline it was computed by `scripts/compare_runs
 `scripts/compare_runs.py` compares two results files question by question (counts, an exact McNemar test for EM
 and each SM tolerance, the searches of each question) and writes a Markdown report and a CSV file.
 
+Exact two-sided McNemar test, per metric, on the questions answered correctly by only one of the two runs
+(p-values, not corrected for multiple comparisons; counts in `results/analysis/*.md`, section 2):
+
+| Comparison | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
+|---|---|---|---|---|---|---|---|
+| Baseline vs memory | 0.1641 | 0.9063 | 0.7376 | 1.0000 | 0.6965 | 0.4655 | 0.4818 |
+| Baseline vs memory_skip | 0.4011 | 0.3082 | 0.4340 | 0.1193 | 0.0197 | 0.0474 | 0.4515 |
+| Baseline vs memory_skip_redirect | 0.6177 | 0.9050 | 1.0000 | 1.0000 | 0.5900 | 0.7433 | 0.8592 |
+| memory_skip vs memory_skip_redirect | 0.7608 | 0.1945 | 0.4222 | 0.1239 | 0.0886 | 0.1328 | 0.3215 |
+
 ### Quick start (csedu cluster)
 
 ```bash
@@ -353,6 +363,16 @@ R@k：合并排名上的实体级召回，与 Step 1.2 的召回表相同。"没
 
 `scripts/compare_runs.py` 逐题比较两个结果文件（计数、EM 和每个 SM 容差的精确 McNemar 检验、每题的检索过程），
 写出一份 Markdown 报告和一个 CSV 文件。
+
+精确双侧 McNemar 检验，每个指标只用两次运行中只有一方答对的题（p 值，未做多重比较校正；
+计数见 `results/analysis/*.md` 第 2 节）：
+
+| 比较 | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
+|---|---|---|---|---|---|---|---|
+| 基线 vs memory | 0.1641 | 0.9063 | 0.7376 | 1.0000 | 0.6965 | 0.4655 | 0.4818 |
+| 基线 vs memory_skip | 0.4011 | 0.3082 | 0.4340 | 0.1193 | 0.0197 | 0.0474 | 0.4515 |
+| 基线 vs memory_skip_redirect | 0.6177 | 0.9050 | 1.0000 | 1.0000 | 0.5900 | 0.7433 | 0.8592 |
+| memory_skip vs memory_skip_redirect | 0.7608 | 0.1945 | 0.4222 | 0.1239 | 0.0886 | 0.1328 | 0.3215 |
 
 ### 快速开始（csedu 集群）
 
