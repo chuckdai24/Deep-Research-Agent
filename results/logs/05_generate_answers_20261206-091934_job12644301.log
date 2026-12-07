@@ -1,0 +1,66 @@
+2026-12-06 09:19:34 INFO 05_generate_answers: Log file: /home/chengzhidai/group18-project/results/logs/05_generate_answers_20261206-091934_job12644301.log
+2026-12-06 09:19:34 INFO 05_generate_answers: Arguments:
+2026-12-06 09:19:34 INFO 05_generate_answers:   backend = vllm
+2026-12-06 09:19:34 INFO 05_generate_answers:   controller = none
+2026-12-06 09:19:34 INFO 05_generate_answers:   corpus_path = /vol/csedu-nobackup/course/I00041_informationretrieval/shared/trqa/data/shared/corpus_wikipedia_en-20251001_rewritten_partial.jsonl
+2026-12-06 09:19:34 INFO 05_generate_answers:   dtype = float16
+2026-12-06 09:19:34 INFO 05_generate_answers:   enforce_eager = False
+2026-12-06 09:19:34 INFO 05_generate_answers:   eval_k = 1000
+2026-12-06 09:19:34 INFO 05_generate_answers:   faiss_threads = None
+2026-12-06 09:19:34 INFO 05_generate_answers:   gpu_memory_utilization = 0.9
+2026-12-06 09:19:34 INFO 05_generate_answers:   index_path = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/trqa_experiments/indices/wiki_partial/contriever_partial/contriever_Flat.index
+2026-12-06 09:19:34 INFO 05_generate_answers:   limit = 3
+2026-12-06 09:19:34 INFO 05_generate_answers:   log_every = 50
+2026-12-06 09:19:34 INFO 05_generate_answers:   max_iter = 20
+2026-12-06 09:19:34 INFO 05_generate_answers:   max_model_len = 12800
+2026-12-06 09:19:34 INFO 05_generate_answers:   max_new_tokens = 1024
+2026-12-06 09:19:34 INFO 05_generate_answers:   memory = True
+2026-12-06 09:19:34 INFO 05_generate_answers:   method = react
+2026-12-06 09:19:34 INFO 05_generate_answers:   model = Qwen/Qwen2.5-7B-Instruct
+2026-12-06 09:19:34 INFO 05_generate_answers:   offsets_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/corpus_line_offsets_official.npy
+2026-12-06 09:19:34 INFO 05_generate_answers:   output = results/generation/phase2/smoke_memory_skip.jsonl
+2026-12-06 09:19:34 INFO 05_generate_answers:   passage_ids_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/passage_ids_official.txt
+2026-12-06 09:19:34 INFO 05_generate_answers:   prefix_caching = False
+2026-12-06 09:19:34 INFO 05_generate_answers:   qrels = dev/trec_qrels_wiki2_dev200.txt
+2026-12-06 09:19:34 INFO 05_generate_answers:   queries = dev/queries_wiki2_dev200.jsonl
+2026-12-06 09:19:34 INFO 05_generate_answers:   retriever_model = facebook/contriever-msmarco
+2026-12-06 09:19:34 INFO 05_generate_answers:   run_file = /home/chengzhidai/group18-project/runs/contriever_wiki2_test.trec
+2026-12-06 09:19:34 INFO 05_generate_answers:   runs_dir = /home/chengzhidai/group18-project/runs
+2026-12-06 09:19:34 INFO 05_generate_answers:   seed = 42
+2026-12-06 09:19:34 INFO 05_generate_answers:   skip_seen = passage
+2026-12-06 09:19:34 INFO 05_generate_answers:   stagnation_k = 2
+2026-12-06 09:19:34 INFO 05_generate_answers:   temperature = 0.7
+2026-12-06 09:19:34 INFO 05_generate_answers:   tensor_parallel_size = None
+2026-12-06 09:19:34 INFO 05_generate_answers:   topk = 3
+2026-12-06 09:19:34 INFO 05_generate_answers:   vllm_batch_size = 64
+2026-12-06 09:19:34 INFO 05_generate_answers: Already in results/generation/phase2/smoke_memory_skip.jsonl: 0, to do now: 3
+2026-12-06 09:19:34 INFO 05_generate_answers: Loading reader Qwen/Qwen2.5-7B-Instruct (float16, backend vllm)
+2026-12-06 09:20:50 INFO 05_generate_answers: vLLM ready, tensor parallel over 2 GPU(s)
+2026-12-06 09:20:54 INFO 05_generate_answers: Loading index /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/trqa_experiments/indices/wiki_partial/contriever_partial/contriever_Flat.index (FAISS threads: 12)
+2026-12-06 09:21:59 INFO 05_generate_answers: Index vectors: 5910177
+2026-12-06 09:21:59 INFO 05_generate_answers: ReAct switches: memory=True, skip_seen=passage, controller=none, stagnation_k=2
+2026-12-06 09:22:46 INFO 05_generate_answers: Questions in results/generation/phase2/smoke_memory_skip.jsonl: 3 (this run: 3)
+2026-12-06 09:22:46 INFO 05_generate_answers: Exact match: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match    1%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match    5%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match   10%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match   20%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match   50%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: Soft match   90%: 0.00%
+2026-12-06 09:22:46 INFO 05_generate_answers: seconds_per_question: 15.6667
+2026-12-06 09:22:46 INFO 05_generate_answers: forced_finish: 0
+2026-12-06 09:22:46 INFO 05_generate_answers: mean_num_searches: 3.0
+2026-12-06 09:22:46 INFO 05_generate_answers: mean_llm_calls: 4.6667
+2026-12-06 09:22:46 INFO 05_generate_answers: mean_search_seconds: 2.7667
+2026-12-06 09:22:46 INFO 05_generate_answers: mean_llm_seconds: 12.89
+2026-12-06 09:22:46 INFO 05_generate_answers: finish_reasons: {'model': 3}
+2026-12-06 09:22:46 INFO 05_generate_answers: mean_redirects: 0.0
+2026-12-06 09:22:46 INFO 05_generate_answers: redirect_successes: 0
+2026-12-06 09:22:46 INFO 05_generate_answers: searches_without_new_entity: 11.1111
+2026-12-06 09:22:46 INFO 05_generate_answers: entity_recall@3: 0.0
+2026-12-06 09:22:46 INFO 05_generate_answers: entity_recall@10: 0.0
+2026-12-06 09:22:46 INFO 05_generate_answers: entity_recall@100: 14.5833
+2026-12-06 09:22:46 INFO 05_generate_answers: entity_recall@1000: 33.3333
+2026-12-06 09:22:46 INFO 05_generate_answers: entity_recall: 39.5833
+2026-12-06 09:22:46 INFO 05_generate_answers: Predictions written to results/generation/phase2/smoke_memory_skip.jsonl, summary to results/generation/phase2/smoke_memory_skip_summary.json
+2026-12-06 09:22:46 INFO 05_generate_answers: Rankings written to /home/chengzhidai/group18-project/runs/smoke_memory_skip.trec and /home/chengzhidai/group18-project/runs/smoke_memory_skip_steps.jsonl
