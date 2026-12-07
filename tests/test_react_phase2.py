@@ -82,6 +82,14 @@ def test_unknown_switch_values_are_rejected():
         ReAct(FakeLLM([]), FakeRetriever(), controller="stop")
 
 
+def test_last_prompt_is_the_prompt_of_the_last_call():
+    react, prompts, _, _ = run([step(1, "Search[a]"), step(2, "Finish[3]")])
+    assert react.last_prompt == prompts[-1]
+    # Forced finish: the last call is the "Finish[" one.   强制作答：最后一次调用是 "Finish[" 那次。
+    react, prompts, _, _ = run([step(1, "Search[a]"), "3]"], max_iter=1)
+    assert react.last_prompt == prompts[-1] and react.last_prompt.endswith("Action 2: Finish[")
+
+
 def test_search_log_is_filled_with_switches_off():
     react, _, _, _ = run([step(1, "Search[a]"), step(2, "Search[b]"), step(3, "Finish[3]")])
     assert [(s["step"], s["new_entities"], s["controller"]) for s in react.search_log] == [

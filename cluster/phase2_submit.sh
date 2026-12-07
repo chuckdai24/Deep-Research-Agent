@@ -26,6 +26,12 @@
 
 set -eo pipefail
 
+# Memory per job; override with e.g. MEM=40G. csedu-large has a group limit of mem=83G, gres/gpu=5, cpu=32 for
+# all running jobs together (all users), so with 60G only one of these jobs runs at a time.
+# 每个作业的内存；可用 MEM=40G 之类覆盖。csedu-large 对所有正在运行的作业（所有用户）合计限制
+# mem=83G、gres/gpu=5、cpu=32，所以 60G 时同一时间只能跑一个这样的作业。
+MEM="${MEM:-60G}"
+
 SPLIT="${1:-}"
 case "$SPLIT" in
     smoke) DATA=(--queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt --limit 3)
@@ -50,7 +56,7 @@ mkdir -p results/generation/phase2
 for CFG in "${CONFIGS[@]}"; do
     NAME="${SPLIT}_${CFG}"
     # shellcheck disable=SC2046  # the switches are meant to be split into separate words / 开关要拆成单独的参数
-    sbatch --qos=csedu-large --mem=60G --time="$TIME" --job-name="p2_${NAME}" \
+    sbatch --qos=csedu-large --mem="$MEM" --time="$TIME" --job-name="p2_${NAME}" \
         cluster/step1_2_react.sbatch --backend vllm $(switches "$CFG") "${DATA[@]}" \
         --output "results/generation/phase2/${NAME}.jsonl"
 done

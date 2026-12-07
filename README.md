@@ -22,7 +22,7 @@ Course project for Information Retrieval (NWI-I00041, Radboud University), based
 |---|---|---|
 | 1.1 | Retrieval reproduction (Table 4: R@3/10/100/1000) | Done |
 | 1.2 | Single retrieval + reader, and one DRA (Table 8: EM, SM 10/20/50/90%) | Done (single retrieval and ReAct) |
-| 2 | Own DRA method | Not started |
+| 2 | Own DRA method (switches for ReAct, see [Phase 2](#phase-2)) | Test-set runs done (3 configurations) |
 
 ### Results
 
@@ -66,6 +66,48 @@ merged by rank (rank 1 of every step, then rank 2, ...; duplicates skipped), as 
 | ReAct, ours, csedu, HF | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
 | ReAct, ours, csedu, vLLM | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 
+### Phase 2
+
+Three switches of script 05 for `--method react`. With all switches off the prompts are exactly those of
+Phase 1 (checked by a unit test), so the baseline is the Phase 1 ReAct vLLM run (job 12642650).
+
+| Switch | What it changes |
+|---|---|
+| `--memory` | Adds the sentence "Memory lists the documents that have already been shown." to the instruction and, at the end of every prompt, a `Memory:` block with every passage shown so far for this question, grouped by entity (`- <title>: <passage id>, <passage id>`). The block is rebuilt for every LLM call. |
+| `--skip_seen passage` | A Search shows the top-3 passages that were not shown before for this question, instead of the top-3. The ranking of 1000 passages used for entity recall is unchanged. |
+| `--controller redirect` | Counts Search steps in a row whose shown passages contain no new entity (Lookup steps are not counted). After `--stagnation_k` such steps (default 2) the redirect text (`REACT_REDIRECT` in `src/dra/prompts.py`) is added once to the next prompt. If the next Search again has no new entity, the agent stops and is forced to answer; if it has one, the count starts again. |
+
+Configurations: `memory` = `--memory`; `memory_skip` = `--memory --skip_seen passage`;
+`memory_skip_redirect` = `--memory --skip_seen passage --controller redirect`.
+
+Results on Wiki2 test (%), Qwen2.5-7B-Instruct fp16, vLLM, Contriever, 1258 queries, one run each:
+
+| Configuration | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
+|---|---|---|---|---|---|---|---|
+| Baseline (Phase 1 ReAct, vLLM) | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
+| memory | 4.69 | 9.86 | 13.28 | 13.99 | 15.10 | 18.36 | 29.17 |
+| memory_skip | 4.45 | 10.49 | 14.23 | 15.18 | 16.61 | 21.14 | 31.32 |
+| memory_skip_redirect | 4.21 | 9.54 | 13.59 | 13.99 | 15.18 | 19.55 | 29.89 |
+
+| Configuration | Searches per query | Forced finishes | Redirects (followed by a new entity) | Searches without a new entity (%) | R@3 | R@10 | R@100 | R@1000 | All |
+|---|---|---|---|---|---|---|---|---|---|
+| Baseline | 3.12 | 5 | – | – | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
+| memory | 2.61 | 3 | – | 22.17 | 1.02 | 2.69 | 11.01 | 33.43 | 39.46 |
+| memory_skip | 2.58 | 4 | – | 3.54 | 1.05 | 2.88 | 11.37 | 33.80 | 40.12 |
+| memory_skip_redirect | 2.62 | 3 (2 at the 20-step limit, 1 by the controller) | 8 (7) | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
+
+R@k: entity-level recall of the merged ranking, as in the Step 1.2 recall table. "Searches without a new entity" is
+over all Search steps; it is only recorded by the Phase 2 code (`scripts/compare_runs.py` computes it for any run).
+
+| Run | Details |
+|---|---|
+| memory (job 12644520) | 13.7 s per query (retrieval 2.0 s, LLM 11.6 s); 4.91 LLM calls per query; the job took 5 h 06 min; peak memory about 20.5 GB |
+| memory_skip (job 12644521) | 13.5 s per query (retrieval 1.9 s, LLM 11.6 s); 4.87 LLM calls per query; the job took 5 h 05 min; peak memory about 20.2 GB |
+| memory_skip_redirect (jobs 12644522, 12647063) | The first job answered all 1258 queries but stopped with `OSError: [Errno 5] Input/output error` when the results file was closed, so the last query was not saved; the second job answered that query and stopped with the same error after saving it. The summary was then written from the 1258 saved records |
+
+`scripts/compare_runs.py` compares two results files question by question (counts, an exact McNemar test for EM
+and each SM tolerance, the searches of each question) and writes a Markdown report and a CSV file.
+
 ### Quick start (csedu cluster)
 
 ```bash
@@ -92,10 +134,19 @@ cat results/generation/react_qwen7b_fp16_summary.json
 # vLLM backend (separate venv, once: bash cluster/setup_vllm.sh); output names get the suffix _vllm
 sbatch cluster/step1_2_single_retrieval.sbatch --backend vllm
 sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm   # needs more memory, see below
+
+# Phase 2 (vLLM, csedu-large, one job per configuration; MEM=40G overrides the default 60G per job)
+bash cluster/phase2_submit.sh smoke         # 3 dev questions per configuration
+bash cluster/phase2_submit.sh test          # 1258 test questions, configurations memory / memory_skip / memory_skip_redirect
+cat results/generation/phase2/test_memory_summary.json
+python scripts/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
+    --b results/generation/phase2/test_memory.jsonl --name_b memory --out results/analysis/baseline_vs_memory
 ```
 
 Script 05 resumes like the official code: questions already in the output file are skipped, so a stopped job
-can be submitted again with the same command.
+can be submitted again with the same command. When every question is already in the output file, script 05 only
+writes the summary again (no model is loaded). `--save_prompts` also saves the prompt of each question's last
+LLM call (field `final_prompt`).
 
 `setup.sh` is safe to re-run; finished steps are skipped and an interrupted download resumes.
 Optionally add `source ~/group18-project/cluster/env.sh` to `~/.bashrc` to load the environment at login.
@@ -128,6 +179,9 @@ To use other locations, export the variable before running `setup.sh` or sourcin
 Step 03 loads the full index into memory (about 21 GB in total), so the Step 1.1 job uses `csedu-normal` with 30 GB.
 ReAct with vLLM needs more: with the 30 GB limit each search took about 16 s instead of 1.3 s (job 12640782);
 with `--qos=csedu-large --mem=60G` it took 1.3 s (job 12642603). The full run (job 12642650) peaked at about 20 GB.
+`csedu-large` also limits all running jobs of the QOS together, for all users: 83 GB memory, 5 GPUs, 32 CPUs
+(`sacctmgr show qos csedu-large`). With 60 GB per job, only one such job runs at a time; waiting jobs show the
+reason `QOSGrpMemLimit`.
 Jobs run with `HF_HUB_OFFLINE=1`; models must be downloaded on the login node first.
 
 ### Running locally
@@ -159,6 +213,9 @@ Every script supports `-h`. Defaults are in `src/dra/config.py`; every run write
 │   ├── llm.py               Reader loading, generation, answer parsing
 │   └── methods/             One module per QA method (single_retrieval.py, react.py)
 ├── scripts/01–05            One entry point per pipeline step
+├── scripts/compare_runs.py  Per-question comparison of two ReAct results files
+├── scripts/make_dev_subset.py  Draws the dev subset below
+├── dev/                     Dev subset: 200 Wiki2 validation questions and their qrels
 ├── cluster/                 csedu environment, setup and SLURM job scripts
 ├── tests/                   Unit tests (no corpus, index or GPU needed)
 ├── external/total-recall-qa Official repository (git submodule, not modified)
@@ -180,6 +237,8 @@ so later steps can be changed and re-run without repeating retrieval.
 - ReAct follows the official `ReAct_Model`: same instruction and 6 examples, stop strings, action parsing, 20-step limit,
   forced finish, top-3 passages per step out of 1000 retrieved; a unit test runs the official class and ours on the same
   model outputs and compares every call.
+- The Phase 2 switches are off by default. Lookup is kept as in the official code (with this corpus the official
+  Lookup finds no sentences: all 878 Lookups in Phase 1 returned "No more results.").
 
 ### Development
 
@@ -211,7 +270,7 @@ Run all three before committing. Settings are in `pyproject.toml`.
 |---|---|---|
 | 1.1 | 检索复现（Table 4：R@3/10/100/1000） | 完成 |
 | 1.2 | 单次检索 + 阅读器，以及一种 DRA（Table 8：EM、SM 10/20/50/90%） | 完成（单次检索和 ReAct） |
-| 2 | 自己的 DRA 方法 | 未开始 |
+| 2 | 自己的 DRA 方法（ReAct 的开关，见 [Phase 2](#phase-2-1)） | 测试集运行完成（3 个配置） |
 
 ### 结果
 
@@ -253,6 +312,48 @@ ReAct 检索到的段落的实体级召回（%）。每题所有 Search 步骤�
 | ReAct，本组，csedu，HF | 1.05 | 2.68 | 11.39 | 33.77 | 39.85 |
 | ReAct，本组，csedu，vLLM | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
 
+### Phase 2
+
+脚本 05 在 `--method react` 下的三个开关。所有开关关闭时，prompt 与 Phase 1 完全相同（有单元测试检查），
+所以基线就是 Phase 1 的 ReAct vLLM 运行（作业 12642650）。
+
+| 开关 | 改变了什么 |
+|---|---|
+| `--memory` | 在说明里加一句 "Memory lists the documents that have already been shown."，并在每个 prompt 末尾加一个 `Memory:` 块，列出这道题到目前为止展示过的全部段落，按实体分组（`- <标题>: <段落 id>, <段落 id>`）。每次调用 LLM 时重新生成。 |
+| `--skip_seen passage` | Search 展示这道题之前没有展示过的前 3 个段落，而不是排名前 3 的段落。用于计算实体召回的 1000 个段落的排名不变。 |
+| `--controller redirect` | 统计连续多少次 Search 展示的段落里没有新实体（Lookup 不计）。连续 `--stagnation_k` 次（默认 2）后，在下一次的 prompt 里加一次 redirect 文字（`src/dra/prompts.py` 里的 `REACT_REDIRECT`）。如果下一次 Search 仍然没有新实体，智能体停止并强制作答；如果有，重新开始计数。 |
+
+配置：`memory` = `--memory`；`memory_skip` = `--memory --skip_seen passage`；
+`memory_skip_redirect` = `--memory --skip_seen passage --controller redirect`。
+
+Wiki2 测试集结果（%），Qwen2.5-7B-Instruct fp16，vLLM，Contriever，1258 题，各运行一次：
+
+| 配置 | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
+|---|---|---|---|---|---|---|---|
+| 基线（Phase 1 ReAct，vLLM） | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
+| memory | 4.69 | 9.86 | 13.28 | 13.99 | 15.10 | 18.36 | 29.17 |
+| memory_skip | 4.45 | 10.49 | 14.23 | 15.18 | 16.61 | 21.14 | 31.32 |
+| memory_skip_redirect | 4.21 | 9.54 | 13.59 | 13.99 | 15.18 | 19.55 | 29.89 |
+
+| 配置 | 每题检索次数 | 强制作答 | redirect 次数（之后有新实体） | 没有新实体的检索（%） | R@3 | R@10 | R@100 | R@1000 | 全部 |
+|---|---|---|---|---|---|---|---|---|---|
+| 基线 | 3.12 | 5 | – | – | 1.10 | 2.87 | 11.69 | 34.59 | 41.11 |
+| memory | 2.61 | 3 | – | 22.17 | 1.02 | 2.69 | 11.01 | 33.43 | 39.46 |
+| memory_skip | 2.58 | 4 | – | 3.54 | 1.05 | 2.88 | 11.37 | 33.80 | 40.12 |
+| memory_skip_redirect | 2.62 | 3（2 题到 20 步上限，1 题由控制器停止） | 8（7） | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
+
+R@k：合并排名上的实体级召回，与 Step 1.2 的召回表相同。"没有新实体的检索"按全部 Search 步骤计算；
+只有 Phase 2 的代码会记录（`scripts/compare_runs.py` 可以对任何运行计算）。
+
+| 运行 | 细节 |
+|---|---|
+| memory（作业 12644520） | 每题 13.7 秒（检索 2.0 秒、LLM 11.6 秒）；每题调用 LLM 4.91 次；作业用时 5 小时 06 分；内存峰值约 20.5 GB |
+| memory_skip（作业 12644521） | 每题 13.5 秒（检索 1.9 秒、LLM 11.6 秒）；每题调用 LLM 4.87 次；作业用时 5 小时 05 分；内存峰值约 20.2 GB |
+| memory_skip_redirect（作业 12644522、12647063） | 第一个作业回答了全部 1258 题，但在关闭结果文件时报 `OSError: [Errno 5] Input/output error` 停止，最后一题没有保存；第二个作业回答了这一题，保存后同样报错停止。之后根据已保存的 1258 条记录写出汇总 |
+
+`scripts/compare_runs.py` 逐题比较两个结果文件（计数、EM 和每个 SM 容差的精确 McNemar 检验、每题的检索过程），
+写出一份 Markdown 报告和一个 CSV 文件。
+
 ### 快速开始（csedu 集群）
 
 ```bash
@@ -279,9 +380,18 @@ cat results/generation/react_qwen7b_fp16_summary.json
 # vLLM 后端（单独的 venv，一次性：bash cluster/setup_vllm.sh）；输出文件名加后缀 _vllm
 sbatch cluster/step1_2_single_retrieval.sbatch --backend vllm
 sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm   # 需要更多内存，见下文
+
+# Phase 2（vLLM，csedu-large，每个配置一个作业；MEM=40G 可覆盖默认的每个作业 60G）
+bash cluster/phase2_submit.sh smoke         # 每个配置 3 道 dev 题
+bash cluster/phase2_submit.sh test          # 1258 道测试题，配置 memory / memory_skip / memory_skip_redirect
+cat results/generation/phase2/test_memory_summary.json
+python scripts/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
+    --b results/generation/phase2/test_memory.jsonl --name_b memory --out results/analysis/baseline_vs_memory
 ```
 
 脚本 05 和官方代码一样支持断点续跑：输出文件里已有的题会被跳过，所以作业停止后用同样的命令再提交一次即可。
+所有题都已在输出文件里时，脚本 05 只重新写出汇总（不加载模型）。`--save_prompts` 会同时保存每题最后一次
+LLM 调用的 prompt（字段 `final_prompt`）。
 
 `setup.sh` 可以重复运行：已完成的步骤会跳过，中断的下载会从断点继续。
 可选：把 `source ~/group18-project/cluster/env.sh` 加进 `~/.bashrc`，登录时自动加载环境。
@@ -314,6 +424,8 @@ venv 在 `$MYDATA/venv`；第一次运行 03 时生成的段落 id 映射表在 
 03 会把整个索引读进内存（总共约 21 GB），所以 Step 1.1 的作业用 `csedu-normal`、30 GB。
 用 vLLM 跑 ReAct 需要更多内存：30 GB 上限下每次检索约 16 秒，而不是 1.3 秒（作业 12640782）；
 用 `--qos=csedu-large --mem=60G` 时为 1.3 秒（作业 12642603）。全量运行（作业 12642650）内存峰值约 20 GB。
+`csedu-large` 还限制这个 QOS 所有正在运行的作业的合计（所有用户一起）：83 GB 内存、5 块 GPU、32 个 CPU
+（`sacctmgr show qos csedu-large`）。每个作业 60 GB 时，同一时间只能运行一个；排队的作业显示原因 `QOSGrpMemLimit`。
 作业设置了 `HF_HUB_OFFLINE=1`，模型要先在登录节点上下载好。
 
 ### 本地运行
@@ -345,6 +457,9 @@ python scripts/05_generate_answers.py --method react   # ReAct，运行中检索
 │   ├── llm.py               阅读器加载、生成、答案解析
 │   └── methods/             每种问答方法一个模块（single_retrieval.py、react.py）
 ├── scripts/01–05            每个流程步骤一个入口脚本
+├── scripts/compare_runs.py  逐题比较两个 ReAct 结果文件
+├── scripts/make_dev_subset.py  抽取下面的 dev 子集
+├── dev/                     dev 子集：200 道 Wiki2 验证集题目及其 qrels
 ├── cluster/                 csedu 环境、安装与 SLURM 作业脚本
 ├── tests/                   单元测试（不需要语料、索引或 GPU）
 ├── external/total-recall-qa 官方仓库（git submodule，不修改）
@@ -365,6 +480,8 @@ python scripts/05_generate_answers.py --method react   # ReAct，运行中检索
 - 与官方 `get_answer` 一致，只解析 `<answer>` 标签；没有标签的输出没有答案，按答错算。
 - ReAct 按官方 `ReAct_Model`：相同的说明和 6 个示例、停止字符串、动作解析、20 步上限、强制作答、
   每步从检索到的 1000 个中给 Top-3；单元测试让官方类和我们的类处理相同的模型输出，逐次比对每一次调用。
+- Phase 2 的开关默认关闭。Lookup 与官方代码保持一致（在这个语料上官方的 Lookup 找不到句子：Phase 1 中全部
+  878 次 Lookup 都返回 "No more results."）。
 
 ### 开发
 

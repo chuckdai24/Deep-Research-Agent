@@ -364,6 +364,9 @@ class ReAct:
         """
         text = self.llm.generate(messages, stop_sequences=stop_sequences, **gen_kwargs)
         self.llm_outputs.append(text)
+        # Prompt of the latest call (the user message), for --save_prompts in script 05.
+        # 最近一次调用的 prompt（user 消息），供脚本 05 的 --save_prompts 使用。
+        self.last_prompt = messages[-1]["content"]
         last = getattr(self.llm, "last_usage", None)
         if last:
             self.usage["llm_calls"] += 1
@@ -522,6 +525,7 @@ class ReAct:
         self.lookup_list = None  # sentences containing it / 含该关键词的句子
         self.lookup_cnt = None  # how many of them were shown / 已经给出了几句
         self.llm_outputs = []
+        self.last_prompt = None
         self.usage = {"llm_calls": 0, "prompt_tokens": 0, "output_tokens": 0}
         self.forced_finish = False
         self.finish_reason = None

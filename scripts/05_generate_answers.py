@@ -45,6 +45,8 @@ ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）
     --skip_seen passage      never show a passage twice / 同一段落不展示两次
     --controller redirect    redirect after --stagnation_k searches without a new entity, then stop
                              连续 --stagnation_k 次检索没有新实体就 redirect，之后仍没有就停止
+    --save_prompts           also write each question's last prompt (field final_prompt)
+                             同时写出每题最后一次的 prompt（字段 final_prompt）
     Dev subset (200 validation questions, scripts/make_dev_subset.py) / dev 子集（200 道验证集题目）：
     --queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt
 
@@ -187,6 +189,12 @@ def parse_args():
         type=int,
         default=config.REACT_STAGNATION_K,
         help="react: searches in a row without a new entity before a redirect / ReAct：触发 redirect 的连续次数",
+    )
+    parser.add_argument(
+        "--save_prompts",
+        action="store_true",
+        help="react: also write the prompt of each question's last LLM call (field final_prompt; about 10-50 KB "
+        "per question) / ReAct：同时写出每题最后一次 LLM 调用的 prompt（字段 final_prompt；每题约 10-50 KB）",
     )
     parser.add_argument(
         "--runs_dir",
@@ -516,6 +524,11 @@ def make_react(args, llm, logger):
             **react.usage,
             **{key: round(value, 2) for key, value in timing.items()},
         }
+        if args.save_prompts:
+            # The prompt of the last LLM call (the Finish, or the forced "Finish[" call); its output is
+            # llm_outputs[-1].   最后一次 LLM 调用的 prompt（Finish 那一轮，或强制作答的 "Finish[" 调用）；
+            # 它的输出是 llm_outputs[-1]。
+            fields["final_prompt"] = react.last_prompt
         # Official: entity recall only when there was a search and the question has qrels; in the summary,
         # questions without it count as 0. "entity_recall" uses the whole merged ranking (no cut-off).
         # 官方做法：只有检索过、且这道题有 qrels 时才算实体召回；汇总时没有的按 0 算。
@@ -625,7 +638,12 @@ def main():
         keep_finished_lines(steps_path, finished_ids, lambda line: json.loads(line)["query_id"])
 
     if not queries:
-        logger.info("Nothing to do: every question is already in %s", args.output)
+        # Still (re)write the summary: a run can stop after its last results line but before the summary
+        # (job 12647063: I/O error when the file was closed). No model is loaded, so this works without a GPU.
+        # 仍然（重新）写出汇总：运行可能在写完最后一行结果之后、写汇总之前停止（作业 12647063：关闭文件时
+        # I/O 错误）。这里不加载模型，所以没有 GPU 也能运行。
+        logger.info("Nothing to do: every question is already in %s; writing the summary", args.output)
+        write_summary(args, logger)
         return
 
     # 2. The reader loads the model onto the GPU(s) (a too-large model fails here).
@@ -738,12 +756,22 @@ def main():
                         (time.time() - start) / i,
                     )
     progress.close()
+    logger.info("Questions answered in this run: %d", len(new_records))
 
     # 5. Summary over all questions in the results file: average the scores, log them and write them next to it.
     #    汇总结果文件里的所有题：把判分平均，记进日志，并写到逐题结果旁边。
+    write_summary(args, logger)
+
+
+def write_summary(args, logger):
+    """
+    Summary over all records of the results file, logged and written to <output>_summary.json.
+    结果文件里所有记录的汇总，记进日志并写到 <output>_summary.json。
+    """
+    tolerances = config.SOFT_MATCH_TOLERANCES
     records = load_finished(args.output, logger)
     summary = summarize(records, args.method, tolerances)
-    logger.info("Questions in %s: %d (this run: %d)", args.output, len(records), len(new_records))
+    logger.info("Questions in %s: %d", args.output, len(records))
     logger.info("Exact match: %.2f%%", summary["exact_match"])
     for pct in tolerances:
         logger.info("Soft match %4.0f%%: %.2f%%", pct, summary["soft_match"][pct])
@@ -756,7 +784,8 @@ def main():
         json.dump(summary, f, indent=2)
     logger.info("Predictions written to %s, summary to %s", args.output, summary_path)
     if args.method == "react":
-        logger.info("Rankings written to %s and %s", trec_path, steps_path)
+        stem = args.output.stem
+        logger.info("Rankings in %s and %s", args.runs_dir / f"{stem}.trec", args.runs_dir / f"{stem}_steps.jsonl")
 
 
 if __name__ == "__main__":
