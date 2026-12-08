@@ -47,12 +47,31 @@ Quirks of the official code that are kept on purpose / 有意保留的官方代�
 """
 
 import re
+import time
 
 from ..evaluation import entity_id
-from ..prompts import REACT_REDIRECT, format_memory, format_passages, passage_title, react_instruction
+from ..prompts import (
+    COMPRESS_CUMULATIVE_OBSERVATION,
+    COMPRESS_CUMULATIVE_TEMPLATE,
+    COMPRESS_STEP_TEMPLATE,
+    ORACLE_THOUGHT,
+    format_knowledge,
+    format_memory,
+    format_memory_v2,
+    format_passages,
+    passage_title,
+    react_instruction,
+    redirect_text,
+)
 
-SKIP_SEEN = ("none", "passage")
+SKIP_SEEN = ("none", "passage", "document")
 CONTROLLERS = ("none", "redirect")
+MEMORY_FORMATS = ("v1", "v2")
+COMPRESS = ("none", "step", "cumulative")
+
+# The forced answer writes at most this many tokens (official: 32), so its prompt must leave room for them.
+# 强制作答最多写这么多个 token（官方：32），所以它的 prompt 要给它们留出位置。
+FINISH_MAX_NEW_TOKENS = 32
 
 # The 6 few-shot examples ("webthink_simple6", from the original ReAct HotpotQA notebook),
 # copied character for character from the official ReAct_Model.__init__ (lines 277-405).
@@ -223,45 +242,102 @@ class ReAct:
     retriever: dra.retrieval.StepRetriever (or anything with search_for_step(query) -> (docs, ranked))
     max_iter:  maximum number of rounds (official default 20)   最多轮数（官方默认 20）
 
-    Phase 2 switches (all off = the official ReAct, prompt for prompt; see tests/test_react.py):
-    Phase 2 的开关（全部关闭 = 官方 ReAct，prompt 逐字相同；见 tests/test_react.py）：
-    memory:        a "Memory:" block at the end of every prompt: the passages shown so far, grouped by entity
-                   ("- <title>: <passage ids>"), plus one sentence in the instruction. Rebuilt for every LLM
-                   call, not kept in the history; absent before the first search.
-                   每个 prompt 末尾加 "Memory:" 块：到目前为止展示过的段落，按实体分组（"- 标题: 段落 id"），
-                   并在指令里加一句。每次调用 LLM 时重新生成，不留在历史里；第一次检索前没有。
-    skip_seen:     "none" (official) or "passage": a Search never shows a passage that was already shown for
-                   this question; the next-ranked passages are shown instead.
-                   "none"（官方）或 "passage"：Search 不再展示这道题已经展示过的段落，改为展示排名靠后的段落。
+    Phase 2 switches (all off = the official ReAct, prompt for prompt; see tests/test_react.py).
+    An "entity" / "document" is a Wikipedia article (passage id prefix, evaluation.entity_id).
+    Phase 2 的开关（全部关闭 = 官方 ReAct，prompt 逐字相同；见 tests/test_react.py）。
+    "实体" / "文档" 指一篇维基百科文章（段落 id 前缀，evaluation.entity_id）。
+    memory:        a "Memory:" block at the end of every prompt, plus one sentence in the instruction. Rebuilt for
+                   every LLM call, not kept in the history; absent before the first search.
+                   每个 prompt 末尾加 "Memory:" 块，并在指令里加一句。每次调用 LLM 时重新生成，不留在历史里；
+                   第一次检索前没有。
+    memory_format: "v1" (phase2-v1): the passages shown so far, grouped by document ("- <title>: <passage ids>");
+                   "v2" (round 2): the question, the titles of the documents shown so far and a hint
+                   (prompts.format_memory_v2).
+                   "v1"（phase2-v1）：到目前为止展示过的段落，按文档分组（"- 标题: 段落 id"）；
+                   "v2"（第二轮）：问题、到目前为止展示过的文档标题和一句提示（prompts.format_memory_v2）。
+    skip_seen:     "none" (official); "passage": a Search never shows a passage already shown for this question;
+                   "document": a Search never shows a passage of a document shown in an earlier Search (the
+                   first Search is unchanged; several passages of one new document may appear in one Search).
+                   The next-ranked passages are shown instead.
+                   "none"（官方）；"passage"：Search 不再展示这道题已经展示过的段落；"document"：Search 不再展示之前的
+                   Search 里出现过的文档的段落（第一次 Search 不变；同一次 Search 里一篇新文档可以出现多个段落）。
+                   改为展示排名靠后的段落。
     controller:    "none" (official) or "redirect": after stagnation_k Search steps in a row without a new
-                   entity, the redirect text (prompts.REACT_REDIRECT) is added once at the end of the next prompt;
-                   if the next Search again shows no new entity, the agent is stopped and must answer (the same
-                   forced "Finish[" as at max_iter). A Search with a new entity resets the count, so redirect can
-                   happen again later. Only Search steps count (Lookup, Finish and invalid rounds do not).
-                   "none"（官方）或 "redirect"：连续 stagnation_k 次 Search 都没有新实体后，在下一次的 prompt 末尾加一次
-                   redirect 文字（prompts.REACT_REDIRECT）；如果接下来的 Search 仍然没有新实体，就停止并强制作答
-                   （与 max_iter 时相同的 "Finish["）。有新实体的 Search 会把计数清零，所以之后还可以再 redirect。
-                   只计 Search 步骤（Lookup、Finish 和无效的轮不算）。
-    stagnation_k:  see controller (default 2)   见 controller（默认 2）
+                   document, the reminder (prompts.redirect_text) is added once at the end of the next prompt.
+                   A Search with a new document resets the count. Only Search steps count (Lookup, Finish and
+                   invalid rounds do not).
+                   "none"（官方）或 "redirect"：连续 stagnation_k 次 Search 都没有新文档后，在下一次的 prompt 末尾加一次
+                   提醒（prompts.redirect_text）。有新文档的 Search 会把计数清零。只计 Search（Lookup、Finish、无效的轮不算）。
+    stagnation_k:  see controller (default 2; round 2 uses 1)   见 controller（默认 2；第二轮用 1）
+    redirect_stop: phase2-v1 behaviour: if the Search right after a reminder again has no new document, stop
+                   and force the answer. Off by default (round 2: the controller only reminds).
+                   phase2-v1 的行为：提醒之后紧接着的 Search 仍然没有新文档，就停止并强制作答。默认关闭
+                   （第二轮：控制器只提醒）。
+    compress:      "none" (official); "step": after every Search one extra LLM call summarises its passages and
+                   the summary replaces them in the Observation; "cumulative": the extra call merges the old
+                   knowledge and the new passages into new knowledge, put at the end of every prompt
+                   ("Knowledge so far:"), and the Observation is only "Knowledge updated.". Lookup still works on
+                   the original passages. Outputs are logged in self.compress_log.
+                   "none"（官方）；"step"：每次 Search 之后多调用一次 LLM 总结这些段落，摘要代替 Observation 里的段落；
+                   "cumulative"：多出的这次调用把旧知识和新段落合并成新的知识，放在每个 prompt 的末尾
+                   （"Knowledge so far:"），Observation 只写 "Knowledge updated."。Lookup 仍然查原始段落。
+                   输出记在 self.compress_log 里。
+    max_prompt_tokens: if a round's prompt has more tokens than this (llm.count_tokens), the agent stops and
+                   must answer (finish_reason "max_prompt"). None (default, official) = no check.
+                   如果某一轮的 prompt 超过这么多 token（llm.count_tokens），就停止并强制作答（finish_reason
+                   "max_prompt"）。None（默认，官方）= 不检查。
+    context_limit: tokens the LLM can take (prompt + output, e.g. vLLM max_model_len). If the forced-answer
+                   prompt would not fit, the last round is left out of it. None = no check.
+                   LLM 能接受的 token 数（prompt + 输出，例如 vLLM 的 max_model_len）。如果强制作答的 prompt 放不下，
+                   就不把最后一轮放进去。None = 不检查。
 
-    "New entity": an entity (passage id prefix, evaluation.entity_id) of a shown passage that was not among the
-    entities of the passages shown before in this question. Computed for every Search, whatever the switches,
-    and logged in self.search_log.
-    "新实体"：展示的段落里，有实体（段落 id 前缀，evaluation.entity_id）不在这道题之前展示过的段落的实体里。
-    不论开关如何，每次 Search 都会计算，并记在 self.search_log 里。
+    "New entity" / new document: an entity of a shown passage that was not among the entities of the passages
+    shown before in this question. Computed for every Search, whatever the switches, and logged in
+    self.search_log with the ranks (1 = top) of the shown passages in that Search's ranking.
+    "新实体" / 新文档：展示的段落里，有实体不在这道题之前展示过的段落的实体里。不论开关如何，每次 Search 都会计算，
+    并和展示的段落在这次 Search 排序里的名次（1 = 第一名）一起记在 self.search_log 里。
     """
 
-    def __init__(self, llm, retriever, max_iter=20, memory=False, skip_seen="none", controller="none", stagnation_k=2):
-        if skip_seen not in SKIP_SEEN or controller not in CONTROLLERS:
-            raise ValueError(f"skip_seen must be one of {SKIP_SEEN}, controller one of {CONTROLLERS}")
+    def __init__(
+        self,
+        llm,
+        retriever,
+        max_iter=20,
+        memory=False,
+        skip_seen="none",
+        controller="none",
+        stagnation_k=2,
+        memory_format="v1",
+        redirect_stop=False,
+        compress="none",
+        compress_max_new_tokens=512,
+        max_prompt_tokens=None,
+        context_limit=None,
+    ):
+        if (
+            skip_seen not in SKIP_SEEN
+            or controller not in CONTROLLERS
+            or memory_format not in MEMORY_FORMATS
+            or compress not in COMPRESS
+        ):
+            raise ValueError(
+                f"skip_seen must be one of {SKIP_SEEN}, controller one of {CONTROLLERS}, "
+                f"memory_format one of {MEMORY_FORMATS}, compress one of {COMPRESS}"
+            )
         self.llm = llm
         self.retriever = retriever
         self.max_iter = max_iter
         self.memory = memory
+        self.memory_format = memory_format
         self.skip_seen = skip_seen
         self.controller = controller
         self.stagnation_k = stagnation_k
-        self.instruction = react_instruction(memory)
+        self.redirect_stop = redirect_stop
+        self.compress = compress
+        self.compress_max_new_tokens = compress_max_new_tokens
+        self.max_prompt_tokens = max_prompt_tokens
+        self.context_limit = context_limit
+        self.instruction = react_instruction(memory, memory_format)
         self.pattern_action = r"^(\w+)\[(.+?)\]$"
         self.current_step_template = (
             "Thought {iter_num}: {think}\nAction {iter_num}: {action_text}\nObservation {iter_num}: {observation}\n"
@@ -272,12 +348,16 @@ class ReAct:
         # 当前这道题的 LLM 原始输出、token 数，以及答案是否来自强制 Finish（我们加的，用于分析；官方代码没有）。
         self.llm_outputs = []
         self.usage = None
+        self.prompt_tokens_per_call = []
         self.forced_finish = None
         # Phase 2, per question (reset in inference).   Phase 2，每题的状态（在 inference 里重置）。
         self.search_log = []  # one entry per Search: shown ids, new entities, controller action / 每次 Search 一条
-        self.finish_reason = None  # "model", "max_iter" or "controller"
+        self.finish_reason = None  # "model", "max_iter", "max_prompt" or "controller"
         self.num_redirects = 0
         self.redirect_successes = 0  # redirects followed by a Search with a new entity / redirect 后找到了新实体
+        self.compress_log = []  # one entry per compression call / 每次压缩调用一条
+        self.forced_prompt_without_last_round = False  # see context_limit / 见 context_limit
+        self.oracle_info = None  # oracle_inference only / 仅 oracle_inference
 
     # ------------------------------------------------------------------
     # Phase 2: memory, seen passages and the controller
@@ -296,28 +376,99 @@ class ReAct:
         self.search_log = []
         self.num_redirects = 0
         self.redirect_successes = 0
+        self.knowledge = ""  # --compress cumulative / 累积压缩的知识
+        self.compress_log = []
+        self.forced_prompt_without_last_round = False
+        self.oracle_info = None
+
+    def _start_question(self, question, generation_temp):
+        """
+        Reset everything kept per question (official state and Phase 2 state).
+        重置每道题的所有状态（官方的状态和 Phase 2 的状态）。
+        """
+        self.question = question
+        self.generation_temp = generation_temp
+        self.page = None  # passages of the last Search / 上次 Search 得到的段落正文
+        self.lookup_keyword = None  # current Lookup keyword / 当前 Lookup 的关键词
+        self.lookup_list = None  # sentences containing it / 含该关键词的句子
+        self.lookup_cnt = None  # how many of them were shown / 已经给出了几句
+        self.llm_outputs = []
+        self.last_prompt = None
+        # usage["prompt_tokens"]: the longest prompt; prompt_tokens_per_call: every ReAct call in order (not the
+        # compression calls).   usage["prompt_tokens"]：最长的 prompt；prompt_tokens_per_call：按顺序记录每次
+        # ReAct 调用（不含压缩调用）。
+        self.usage = {"llm_calls": 0, "prompt_tokens": 0, "output_tokens": 0}
+        self.prompt_tokens_per_call = []
+        self.forced_finish = False
+        self.finish_reason = None
+        self._reset_question_state()
 
     def _prompt_end(self, redirect=False):
         """
-        Text added at the end of the prompt of an LLM call, before "Thought N:" or "Action N: Finish[":
-        the memory block (if memory is on) and the redirect text (only in the round right after a redirect).
-        Empty with all switches off.
-        每次调用 LLM 时加在 prompt 末尾（"Thought N:" 或 "Action N: Finish[" 之前）的文字：记忆块（开了记忆时）
-        和 redirect 文字（只在 redirect 之后紧接着的那一轮）。所有开关关闭时为空。
+        Text added at the end of the prompt of an LLM call, before "Thought N:" or "Action N: Finish[": the memory
+        block (if memory is on), the knowledge (--compress cumulative) and the reminder (only in the round right
+        after a redirect). Empty with all switches off.
+        每次调用 LLM 时加在 prompt 末尾（"Thought N:" 或 "Action N: Finish[" 之前）的文字：记忆块（开了记忆时）、
+        知识（--compress cumulative）和提醒（只在 redirect 之后紧接着的那一轮）。所有开关关闭时为空。
         """
-        text = format_memory(self.memory_entries) if self.memory else ""
+        text = ""
+        if self.memory:
+            if self.memory_format == "v2":
+                text += format_memory_v2(self.question, self.memory_entries)
+            else:
+                text += format_memory(self.memory_entries)
+        if self.compress == "cumulative":
+            text += format_knowledge(self.knowledge)
         if redirect:
-            text += REACT_REDIRECT.format(k=self.stagnation_k)
+            text += redirect_text(self.stagnation_k)
         return text
 
-    def _after_search(self, iter_num, docs):
+    def _too_long(self, messages, limit):
+        # True if the messages have more than limit tokens (no check without a limit). / 超过 limit 个 token 时为 True。
+        return limit is not None and self.llm.count_tokens(messages) > limit
+
+    def _compress_passages(self, iter_num, docs):
+        """
+        --compress: one extra LLM call on this Search's passages (and, cumulative, the old knowledge). Returns the
+        stripped output; the call is logged in self.compress_log (not in llm_outputs).
+        --compress：对这次 Search 的段落（累积压缩时还有旧知识）多调用一次 LLM。返回去掉首尾空白的输出；
+        这次调用记在 self.compress_log 里（不在 llm_outputs 里）。
+        """
+        passages = format_passages(docs)
+        if self.compress == "step":
+            content = COMPRESS_STEP_TEMPLATE.format(question=self.question, passages=passages)
+        else:
+            content = COMPRESS_CUMULATIVE_TEMPLATE.format(
+                question=self.question, knowledge=self.knowledge, passages=passages
+            )
+        messages = [{"role": "system", "content": ""}, {"role": "user", "content": content}]
+        start = time.perf_counter()
+        text = self.llm.generate(
+            messages, max_new_tokens=self.compress_max_new_tokens, temperature=self.generation_temp
+        )
+        entry = {
+            "step": iter_num,
+            "doc_ids": [d["id"] for d in docs],
+            "output": text,
+            "seconds": round(time.perf_counter() - start, 2),
+        }
+        entry.update(getattr(self.llm, "last_usage", None) or {})
+        self.compress_log.append(entry)
+        return text.strip()
+
+    def _after_search(self, iter_num, docs, ranked_list=None):
         """
         Update the seen passages, the memory and the controller after a Search; returns the controller's action:
-        "none", "redirect" (add the redirect text to the next prompt) or "stop" (force the answer now).
-        每次 Search 之后更新已展示段落、记忆和控制器；返回控制器的动作："none"、"redirect"（下一次 prompt 加 redirect）
-        或 "stop"（现在就强制作答）。
+        "none", "redirect" (add the reminder to the next prompt) or "stop" (force the answer now; only with
+        redirect_stop).
+        每次 Search 之后更新已展示段落、记忆和控制器；返回控制器的动作："none"、"redirect"（下一次 prompt 加提醒）
+        或 "stop"（现在就强制作答；只在 redirect_stop 时）。
         """
         ids = [d["id"] for d in docs]
+        # Rank (1 = top) of each shown passage in this Search's ranking, None if not in it.
+        # 每个展示的段落在这次 Search 排序里的名次（1 = 第一名），不在排序里时为 None。
+        rank_of = {pid: r for r, (pid, _score) in enumerate(ranked_list or [], start=1)}
+        ranks = [rank_of.get(pid) for pid in ids]
         new_entities = []
         for doc in docs:
             ent = entity_id(doc["id"])
@@ -336,9 +487,13 @@ class ReAct:
                     self.redirect_successes += 1
                 self.awaiting_redirect_result = False
                 self.stagnant = 0
-            elif self.awaiting_redirect_result:
+            elif self.awaiting_redirect_result and self.redirect_stop:
                 action = "stop"
             else:
+                # Without redirect_stop, a Search right after a reminder that again finds nothing new simply
+                # counts again (with k = 1: another reminder).
+                # 不开 redirect_stop 时，提醒之后紧接着的 Search 仍然没有新文档，就照常再计数（k = 1 时：再提醒一次）。
+                self.awaiting_redirect_result = False
                 self.stagnant += 1
                 if self.stagnant >= self.stagnation_k:
                     action = "redirect"
@@ -350,6 +505,7 @@ class ReAct:
             {
                 "step": iter_num,
                 "doc_ids": ids,
+                "ranks": ranks,
                 "new_entities": len(new_entities),
                 "stagnant": self.stagnant,
                 "controller": action,
@@ -372,6 +528,7 @@ class ReAct:
             self.usage["llm_calls"] += 1
             self.usage["prompt_tokens"] = max(self.usage["prompt_tokens"], last["prompt_tokens"])
             self.usage["output_tokens"] += last["output_tokens"]
+            self.prompt_tokens_per_call.append(last["prompt_tokens"])
         return text
 
     # ------------------------------------------------------------------
@@ -440,6 +597,11 @@ class ReAct:
             # Phase 2: do not show a passage again; the official call (below) is unchanged.
             # Phase 2：不再展示已展示过的段落；官方的调用（下面）保持不变。
             search_docs, ranked_list = self.retriever.search_for_step(search_query, exclude=set(self.shown_ids))
+        elif self.skip_seen == "document":
+            # Phase 2: no passage of a document shown in an earlier Search.   Phase 2：不展示之前出现过的文档的段落。
+            search_docs, ranked_list = self.retriever.search_for_step(
+                search_query, exclude_entities=set(self.seen_entities)
+            )
         else:
             search_docs, ranked_list = self.retriever.search_for_step(search_query)
         self.page = ""
@@ -520,25 +682,20 @@ class ReAct:
         调用之后，self.llm_outputs 是这道题每一次 LLM 的原始输出，self.usage 是 LLM 调用次数、
         最长的 prompt 和输出 token 总数，self.forced_finish 表示答案是否来自强制 Finish。
         """
-        self.page = None  # passages of the last Search / 上次 Search 得到的段落正文
-        self.lookup_keyword = None  # current Lookup keyword / 当前 Lookup 的关键词
-        self.lookup_list = None  # sentences containing it / 含该关键词的句子
-        self.lookup_cnt = None  # how many of them were shown / 已经给出了几句
-        self.llm_outputs = []
-        self.last_prompt = None
-        self.usage = {"llm_calls": 0, "prompt_tokens": 0, "output_tokens": 0}
-        self.forced_finish = False
-        self.finish_reason = None
-        self._reset_question_state()
+        self._start_question(question, generation_temp)
         controller_stop = False
+        prompt_full = False  # Phase 2: max_prompt_tokens reached / 达到 max_prompt_tokens
 
         input_prompt = self.instruction + self.examples_text + f"Question: {question}\n"
+        # The prompt before the last appended round, for the forced answer when the full one is too long.
+        # 接上最后一轮之前的 prompt，强制作答时如果完整的 prompt 太长就用它。
+        prev_input_prompt, prev_finish_num = input_prompt, 1
 
         reasoning_path = []
         for iter_num in range(1, self.max_iter + 1):
-            # Phase 2: memory block / redirect text for this round's LLM calls ("" with all switches off).
-            # The redirect text is used in this round only.
-            # Phase 2：这一轮 LLM 调用用的记忆块 / redirect 文字（所有开关关闭时为 ""）。redirect 文字只用于这一轮。
+            # Phase 2: memory block / knowledge / reminder for this round's LLM calls ("" with all switches off).
+            # The reminder is used in this round only.
+            # Phase 2：这一轮 LLM 调用用的记忆块 / 知识 / 提醒（所有开关关闭时为 ""）。提醒只用于这一轮。
             prompt_end = self._prompt_end(redirect=self.redirect_pending)
             self.redirect_pending = False
 
@@ -550,6 +707,11 @@ class ReAct:
                 {"role": "system", "content": ""},
                 {"role": "user", "content": input_prompt + prompt_end + f"Thought {iter_num}:"},
             ]
+            # Phase 2: prompt too long -> stop here and force the answer (this round is not generated).
+            # Phase 2：prompt 太长 -> 在这里停下并强制作答（这一轮不再生成）。
+            if self._too_long(messages, self.max_prompt_tokens):
+                prompt_full = True
+                break
             thought_action = self._generate(
                 messages,
                 [
@@ -585,6 +747,16 @@ class ReAct:
 
             if action_text:  # a valid action; otherwise this round is skipped / 有效动作；否则这一轮被跳过
                 action_type, action_entity, docs, ranked_list, obs, done = self.get_observation(action_text)
+                # Phase 2, --compress: the passages are replaced by a summary (step) or merged into the knowledge
+                # (cumulative). An empty output keeps the old knowledge.
+                # Phase 2，--compress：段落换成摘要（step），或合并进知识（cumulative）。输出为空时保留原来的知识。
+                if action_type == "search" and self.compress != "none" and docs:
+                    summary = self._compress_passages(iter_num, docs)
+                    if self.compress == "step":
+                        obs = summary or "No relevant information."
+                    else:
+                        self.knowledge = summary or self.knowledge
+                        obs = COMPRESS_CUMULATIVE_OBSERVATION
                 # As in the official code: this replaces the two characters "\" + "n", not real newlines.
                 # 与官方一致：这里替换的是 "\" 和 "n" 两个字符，而不是真正的换行。
                 obs = obs.replace("\\n", " ").strip() if obs else None
@@ -599,7 +771,7 @@ class ReAct:
                     if ranked_list is not None:
                         step_entry["ranked_list"] = ranked_list
                     reasoning_path.append(step_entry)
-                    controller_stop = self._after_search(iter_num, docs) == "stop"  # Phase 2
+                    controller_stop = self._after_search(iter_num, docs, ranked_list) == "stop"  # Phase 2
                 elif action_type == "lookup":
                     reasoning_path.append(
                         {"think": thought, "action_type": action_type, "entity": action_entity, "observation": obs}
@@ -612,6 +784,7 @@ class ReAct:
                     break
 
                 # 4. Append this round to the prompt.   把这一轮接到 prompt 后面。
+                prev_input_prompt, prev_finish_num = input_prompt, iter_num
                 input_prompt += self.current_step_template.format(
                     iter_num=iter_num, think=thought, action_text=action_text, observation=obs
                 )
@@ -627,21 +800,129 @@ class ReAct:
         # as in the official code (see the module docstring).
         # 没有 Finish：让 LLM 在 "Finish[" 后面只写答案（最多 32 个 token，写到 "]" 停下）。
         # 如果没有任何一轮有有效动作，action_type 从未赋值，这一行会报错，与官方一致（见文件开头的说明）。
-        if action_type != "finish":
+        if prompt_full or action_type != "finish":
+            # Action number: as in the official code iter_num + 1, except when the loop stopped before generating
+            # round iter_num (prompt full): then that round is not in the prompt, so it is iter_num.
+            # 动作编号：与官方一致为 iter_num + 1；只有在生成第 iter_num 轮之前就停下时（prompt 已满），这一轮不在
+            # prompt 里，所以是 iter_num。
+            finish_num = iter_num if prompt_full else iter_num + 1
             messages = [
                 {"role": "system", "content": ""},
-                {"role": "user", "content": input_prompt + self._prompt_end() + f"Action {iter_num + 1}: Finish["},
+                {"role": "user", "content": input_prompt + self._prompt_end() + f"Action {finish_num}: Finish["},
             ]
-            output_text = self._generate(messages, ["]", "] ", "]\n", "]\n ", "]\n\n", "]\n\n "], max_new_tokens=32)
+            # Phase 2: if that does not fit in the context, leave out the last round.
+            # Phase 2：如果放不进上下文，就去掉最后一轮。
+            if self._too_long(
+                messages, None if self.context_limit is None else self.context_limit - FINISH_MAX_NEW_TOKENS
+            ):
+                messages[1]["content"] = prev_input_prompt + self._prompt_end() + f"Action {prev_finish_num}: Finish["
+                self.forced_prompt_without_last_round = True
+            output_text = self._generate(
+                messages, ["]", "] ", "]\n", "]\n ", "]\n\n", "]\n\n "], max_new_tokens=FINISH_MAX_NEW_TOKENS
+            )
             # Drop the last character (the closing "]"), as in the official code.
             # 去掉最后一个字符（即结尾的 "]"），与官方一致。
             pred_answer = output_text[:-1]
             reasoning_path.append({"think": "", "prediction": pred_answer})
             self.forced_finish = True
-            self.finish_reason = "controller" if controller_stop else "max_iter"
+            if prompt_full:
+                self.finish_reason = "max_prompt"
+            else:
+                self.finish_reason = "controller" if controller_stop else "max_iter"
         else:
             self.finish_reason = "model"
 
+        return reasoning_path, pred_answer
+
+    # ------------------------------------------------------------------
+    # Oracle (diagnostic, round 2): all relevant passages given at once, in the ReAct format
+    # Oracle（诊断，第二轮）：用 ReAct 的格式一次性给出全部相关段落
+    # ------------------------------------------------------------------
+
+    def oracle_inference(self, question, gold_docs, generation_temp=0.7):
+        """
+        Same prompt as inference() (instruction, examples, question), but round 1 is written for the model and its
+        Observation holds gold_docs; the model then writes Thought 2 / Action 2. If Action 2 is not Finish[...]
+        (Search, Lookup, invalid or missing), it is not carried out: "Action 2: Finish[" is appended after the
+        model's thought and the model writes only the answer, like the forced answer of inference().
+        与 inference() 的 prompt 相同（指令、示例、问题），但第 1 轮由我们替模型写好，其 Observation 是 gold_docs；
+        然后模型写 Thought 2 / Action 2。如果 Action 2 不是 Finish[...]（Search、Lookup、无效或缺失），就不执行，
+        而是在模型的 thought 后面接上 "Action 2: Finish["，让模型只写答案，和 inference() 的强制作答一样。
+
+        If the prompt does not fit in context_limit, passages are dropped from the end; if it is longer than
+        max_prompt_tokens, Thought 2 is skipped and the answer is forced at once (finish_reason "max_prompt").
+        如果 prompt 放不进 context_limit，就从末尾去掉段落；如果超过 max_prompt_tokens，跳过 Thought 2，直接强制作答
+        （finish_reason "max_prompt"）。
+
+        Returns (reasoning_path, pred_answer); self.oracle_info holds the passages given, those dropped for
+        length and the action that was replaced (None if the model finished itself).
+        返回 (推理过程, 答案)；self.oracle_info 记录给出的段落数、因长度去掉的段落数，以及被替换掉的动作
+        （模型自己 Finish 时为 None）。
+        """
+        self._start_question(question, generation_temp)
+        docs = list(gold_docs)
+
+        def round_one(passages):
+            obs = format_passages(passages).replace("\\n", " ").strip()
+            return (
+                self.instruction
+                + self.examples_text
+                + f"Question: {question}\n"
+                + self.current_step_template.format(
+                    iter_num=1, think=ORACLE_THOUGHT, action_text=f"Search[{question}]", observation=obs
+                )
+            )
+
+        def thought_messages(passages):
+            return [{"role": "system", "content": ""}, {"role": "user", "content": round_one(passages) + "Thought 2:"}]
+
+        # Room for the model's Thought and Action (max_new_tokens of llm.generate, official 1024).
+        # 给模型的 Thought 和 Action 留出位置（llm.generate 的 max_new_tokens，官方 1024）。
+        fit = None if self.context_limit is None else self.context_limit - 1024
+        dropped = 0
+        while docs and self._too_long(thought_messages(docs), fit):
+            docs.pop()
+            dropped += 1
+        reasoning_path = [{"think": ORACLE_THOUGHT, "action_type": "search", "search_query": question, "docs": docs}]
+        input_prompt = round_one(docs)
+
+        thought, replaced = "", None
+        if self._too_long(thought_messages(docs), self.max_prompt_tokens):
+            self.finish_reason, replaced = "max_prompt", "not generated"
+        else:
+            output = self._generate(
+                thought_messages(docs),
+                ["\n\nObservation 2:", "\nObservation 2:", "Observation 2:", "Observation 2: ", "\nObservation 2: "],
+                temperature=generation_temp,
+            )
+            parts = output.strip().split("Action 2:")
+            thought = parts[0].replace("\n", " ").strip() if len(parts) == 2 else output.strip().split("\n")[0]
+            action_text = (
+                self.extract_action_text(self.clean_action(parts[1]).replace("\n", " ").strip())
+                if len(parts) == 2
+                else None
+            )
+            action_type, action_entity = self.extract_action_type_entity(action_text) if action_text else ("", "")
+            if action_type == "finish":
+                reasoning_path.append({"think": thought, "prediction": action_entity})
+                self.finish_reason = "model"
+                self.oracle_info = {"given": len(docs), "dropped_for_length": dropped, "replaced_action": None}
+                return reasoning_path, action_entity
+            replaced = action_type or "invalid"
+            self.finish_reason = "forced"
+
+        # Forced answer after the model's thought (or right after Observation 1 if no thought was generated).
+        # 在模型的 thought 之后强制作答（如果没有生成 thought，就紧接在 Observation 1 之后）。
+        tail = f"Thought 2: {thought}\nAction 2: Finish[" if thought else "Action 2: Finish["
+        output_text = self._generate(
+            [{"role": "system", "content": ""}, {"role": "user", "content": input_prompt + tail}],
+            ["]", "] ", "]\n", "]\n ", "]\n\n", "]\n\n "],
+            max_new_tokens=FINISH_MAX_NEW_TOKENS,
+        )
+        pred_answer = output_text[:-1]
+        reasoning_path.append({"think": thought, "prediction": pred_answer})
+        self.forced_finish = True
+        self.oracle_info = {"given": len(docs), "dropped_for_length": dropped, "replaced_action": replaced}
         return reasoning_path, pred_answer
 
 

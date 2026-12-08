@@ -111,11 +111,15 @@ def describe(pid, passages, text_chars):
 # 结果文件里没有存 prompt，但 prompt 完全由这两样决定。
 # ---------------------------------------------------------------------------
 
+# phase2-v1 runs. The reminder text has since been reworded ("documents"), so a replayed redirect prompt shows the
+# new wording; round-2 runs save their last prompt instead (05 --save_prompts, field final_prompt).
+# phase2-v1 的运行。提醒文字之后改了措辞（"documents"），所以重放出的 redirect prompt 显示的是新措辞；
+# 第二轮的运行改为直接保存最后一次的 prompt（05 --save_prompts，字段 final_prompt）。
 CONFIGS = {
     "baseline": {},
     "memory": {"memory": True},
     "memory_skip": {"memory": True, "skip_seen": "passage"},
-    "memory_skip_redirect": {"memory": True, "skip_seen": "passage", "controller": "redirect"},
+    "memory_skip_redirect": {"memory": True, "skip_seen": "passage", "controller": "redirect", "redirect_stop": True},
 }
 
 

@@ -17,6 +17,8 @@ import torch
 from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
 
+from ..evaluation import entity_id
+
 
 def mean_pooling(last_hidden_state, attention_mask):
     """
@@ -212,7 +214,7 @@ class StepRetriever:
             f"corpus lines ({len(corpus_reader)}) do not match index size ({dense_retriever.index.ntotal})"
         )
 
-    def search_for_step(self, query, exclude=None):
+    def search_for_step(self, query, exclude=None, exclude_entities=None):
         """
         Returns (docs, ranked) / 返回 (docs, ranked)：
             docs    the top topk passage records, e.g. {"id", "title", "section", "contents"}  (for the LLM)
@@ -225,11 +227,18 @@ class StepRetriever:
             (fewer if the eval_k results run out). ranked is not affected.
             不能再展示的段落 id（Phase 2，--skip_seen passage）。从排名最高处往下找并跳过它们，所以 docs 是不在
             exclude 里的排名最高的 topk 个（eval_k 个结果都用完了就少于 topk 个）。ranked 不受影响。
+        exclude_entities: documents (evaluation.entity_id of a passage id) none of whose passages may be shown
+            (Phase 2, --skip_seen document); skipped the same way.
+            不能再展示其任何段落的文档（段落 id 的 evaluation.entity_id；Phase 2，--skip_seen document）；同样跳过。
         """
         hits = self.dense.search_positions([query], k=self.eval_k, batch_size=1)[0]
         ranked = [(self.dense.passage_ids[pos], score) for pos, score in hits]
         if exclude:
             hits = [(pos, score) for pos, score in hits if self.dense.passage_ids[pos] not in exclude]
+        if exclude_entities:
+            hits = [
+                (pos, score) for pos, score in hits if entity_id(self.dense.passage_ids[pos]) not in exclude_entities
+            ]
         docs = []
         for pos, _score in hits[: self.topk]:
             doc = self.corpus.get(pos)

@@ -119,6 +119,13 @@ class VLLMReader:
             results.append((completion.text, usage))
         return results
 
+    def count_tokens(self, messages):
+        """
+        Number of prompt tokens generate() would send for these messages, without generating (same as llm.LLM).
+        generate() 对这些消息会送入的 prompt token 数，不生成（与 llm.LLM 相同）。
+        """
+        return len(self.tokenizer(self._prompt(messages))["input_ids"])
+
     def generate(self, messages, max_new_tokens=config.MAX_NEW_TOKENS, temperature=0.7, stop_sequences=None):
         """
         One conversation; same arguments and return value as llm.LLM.generate.

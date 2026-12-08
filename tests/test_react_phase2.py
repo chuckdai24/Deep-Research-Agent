@@ -1,6 +1,8 @@
 """
-Tests for the Phase 2 switches of methods/react.py (memory, skip_seen, controller) and scripts/make_dev_subset.py.
-methods/react.py 的 Phase 2 开关（memory、skip_seen、controller）和 scripts/make_dev_subset.py 的测试。
+Tests for the Phase 2 switches of methods/react.py (memory, skip_seen, controller, compress, max_prompt_tokens),
+the oracle, and scripts/make_dev_subset.py.
+methods/react.py 的 Phase 2 开关（memory、skip_seen、controller、compress、max_prompt_tokens）、Oracle
+和 scripts/make_dev_subset.py 的测试。
 
 With all switches off the prompts must stay exactly the official ones; that is checked against the official
 code in tests/test_react.py. Here a fake LLM returns scripted outputs and a fake retriever returns fixed
@@ -16,7 +18,16 @@ import pytest
 
 from dra import config
 from dra.methods.react import ReAct
-from dra.prompts import REACT_INSTRUCTION, REACT_MEMORY_LINE, REACT_REDIRECT, format_memory, react_instruction
+from dra.prompts import (
+    REACT_INSTRUCTION,
+    REACT_MEMORY_LINE,
+    REACT_MEMORY_LINE_V2,
+    format_knowledge,
+    format_memory,
+    format_memory_v2,
+    react_instruction,
+    redirect_text,
+)
 
 
 class FakeLLM:
@@ -27,6 +38,10 @@ class FakeLLM:
     def generate(self, messages, max_new_tokens=1024, temperature=0.7, stop_sequences=None):
         self.prompts.append(messages[1]["content"])
         return self.outputs.pop(0)
+
+    def count_tokens(self, messages):
+        # One "token" per character of the user message.   用户消息的每个字符算一个 "token"。
+        return len(messages[1]["content"])
 
 
 # query -> ranking of passage ids ("<entity>-<n>"); every passage of entity E has the title "Title E".
@@ -42,10 +57,11 @@ class FakeRetriever:
     def __init__(self):
         self.excludes = []
 
-    def search_for_step(self, query, exclude=None):
-        self.excludes.append(exclude)
+    def search_for_step(self, query, exclude=None, exclude_entities=None):
+        self.excludes.append(exclude if exclude_entities is None else ("entities", exclude_entities))
         ids = RANKINGS[query]
-        shown = [pid for pid in ids if not exclude or pid not in exclude][:3]
+        shown = [pid for pid in ids if not exclude or pid not in exclude]
+        shown = [pid for pid in shown if not exclude_entities or pid.split("-")[0] not in exclude_entities][:3]
         docs = [{"id": pid, "title": f"Title {pid.split('-')[0]}", "contents": f"text {pid}"} for pid in shown]
         return docs, [(pid, 1.0 - 0.1 * i) for i, pid in enumerate(ids)]
 
@@ -72,7 +88,7 @@ def test_switches_off_give_the_default_prompts():
     _, default_prompts, _, _ = run(outputs)
     _, off_prompts, _, _ = run(outputs, memory=False, skip_seen="none", controller="none")
     assert off_prompts == default_prompts
-    assert all("Memory" not in p and "no new entities" not in p for p in default_prompts)
+    assert all("Memory" not in p and "no new documents" not in p and "Knowledge" not in p for p in default_prompts)
 
 
 def test_unknown_switch_values_are_rejected():
@@ -176,7 +192,7 @@ def test_without_skip_seen_the_retriever_is_called_as_before():
 # Controller / 控制器
 # ---------------------------------------------------------------------------
 
-REDIRECT = REACT_REDIRECT.format(k=2)
+REDIRECT = redirect_text(2)
 
 
 def test_redirect_then_stop():
@@ -188,7 +204,7 @@ def test_redirect_then_stop():
         step(5, "Search[b]"),  # after the redirect, none new -> stop / redirect 之后仍没有 -> 停止
         "7]",
     ]
-    react, prompts, path, pred = run(outputs, memory=True, controller="redirect")
+    react, prompts, path, pred = run(outputs, memory=True, controller="redirect", redirect_stop=True)
 
     # The redirect text is in the prompt right after the redirect only, after the memory block.
     # redirect 文字只出现在 redirect 之后紧接着的那个 prompt 里，位于记忆块之后。
@@ -224,14 +240,230 @@ def test_redirect_success_resets_and_can_redirect_again():
 def test_stagnation_k_is_used_in_the_count_and_the_text():
     outputs = [step(1, "Search[a]"), step(2, "Search[b]"), step(3, "Finish[1]")]
     react, prompts, _, _ = run(outputs, controller="redirect", stagnation_k=1)
-    assert REACT_REDIRECT.format(k=1) in prompts[2]
-    assert "Your last 1 searches" in prompts[2]
+    assert redirect_text(1) in prompts[2]
+    assert "Your last search returned no new documents." in prompts[2]
     assert react.num_redirects == 1
 
 
 def test_max_iter_still_applies_with_the_controller():
     react, _, _, _ = run([step(1, "Search[a]"), step(2, "Search[c]"), "5]"], max_iter=2, controller="redirect")
     assert react.finish_reason == "max_iter" and react.num_redirects == 0
+
+
+def test_round2_controller_reminds_after_every_search_without_a_new_document():
+    # k = 1, no redirect_stop: every Search without a new document gives a reminder in the next prompt only,
+    # and the controller never stops the agent.
+    # k = 1、不开 redirect_stop：每次没有新文档的 Search 都只在下一个 prompt 里提醒一次，控制器从不让智能体停下。
+    outputs = [
+        step(1, "Search[a]"),  # new / 有新文档
+        step(2, "Search[b]"),  # nothing new -> reminder / 没有新文档 -> 提醒
+        step(3, "Search[b]"),  # nothing new again -> another reminder / 仍然没有 -> 再提醒
+        step(4, "Search[c]"),  # new document 6: success / 新文档 6：成功
+        step(5, "Finish[2]"),
+    ]
+    react, prompts, _, pred = run(outputs, controller="redirect", stagnation_k=1)
+    reminder = redirect_text(1)
+    assert [reminder in p for p in prompts] == [False, False, True, True, False]
+    assert prompts[2].endswith(reminder + "Thought 3:")
+    assert react.num_redirects == 2 and react.redirect_successes == 1
+    assert react.finish_reason == "model" and pred == "2"
+    assert [s["controller"] for s in react.search_log] == ["none", "redirect", "redirect", "none"]
+
+
+def test_redirect_text():
+    assert redirect_text(1).startswith("Your last search returned no new documents.\nDo not repeat")
+    assert redirect_text(2).startswith("Your last 2 searches returned no new documents.\n")
+    assert "documents not yet seen" in redirect_text(1) and "entities" not in redirect_text(1)
+
+
+# ---------------------------------------------------------------------------
+# Round 2: memory v2, skip by document, ranks / 第二轮：记忆 v2、按文档跳过、名次
+# ---------------------------------------------------------------------------
+
+
+def test_format_memory_v2():
+    assert format_memory_v2("How many?", {}) == ""
+    memory = {
+        "64500018": {"title": "Coatesia", "passage_ids": ["64500018-0003"]},
+        "64500020": {"title": "Rheban, Tasmania", "passage_ids": ["64500020-0001", "64500020-0002"]},
+    }
+    assert format_memory_v2("How many?", memory) == (
+        "Memory:\nQuestion: How many?\nDocuments found: Coatesia; Rheban, Tasmania\n"
+        "Search for other relevant documents that are not listed above yet.\n"
+    )
+
+
+def test_memory_v2_in_the_prompts():
+    outputs = [step(1, "Search[a]"), step(2, "Search[c]"), "9]"]
+    _, prompts, _, _ = run(outputs, max_iter=2, memory=True, memory_format="v2")
+    hint = "Search for other relevant documents that are not listed above yet.\n"
+    assert REACT_MEMORY_LINE_V2 in prompts[0] and REACT_MEMORY_LINE not in prompts[0]
+    assert prompts[0].endswith("Question: How many?\nThought 1:")  # no block before the first search / 第一次检索前没有
+    assert prompts[1].endswith(
+        "Memory:\nQuestion: How many?\nDocuments found: Title 1; Title 2\n" + hint + "Thought 2:"
+    )
+    # Forced answer: the block (with document 6 of the last search) before "Finish[".
+    # 强制作答："Finish[" 之前是记忆块（含最后一次检索的文档 6）。
+    assert prompts[2].endswith("Documents found: Title 1; Title 2; Title 6\n" + hint + "Action 3: Finish[")
+    assert "-0" not in prompts[1].split("Memory:")[1]  # no passage ids / 没有段落 id
+
+
+def test_unknown_round2_switch_values_are_rejected():
+    with pytest.raises(ValueError):
+        ReAct(FakeLLM([]), FakeRetriever(), memory_format="v3")
+    with pytest.raises(ValueError):
+        ReAct(FakeLLM([]), FakeRetriever(), compress="all")
+
+
+def test_skip_seen_document_skips_documents_of_earlier_searches_only():
+    outputs = [step(1, "Search[a]"), step(2, "Search[a]"), step(3, "Finish[3]")]
+    react, _, path, _ = run(outputs, skip_seen="document")
+    # First search unchanged, and one document (1) may appear twice in it.   第一次不变，文档 1 可以出现两次。
+    assert [d["id"] for d in path[0]["docs"]] == ["1-1", "2-1", "1-2"]
+    # Second search: nothing of documents 1 and 2; document 3 twice is allowed.
+    # 第二次：没有文档 1、2；文档 3 两段可以。
+    assert [d["id"] for d in path[1]["docs"]] == ["3-1", "3-2", "4-1"]
+    assert react.retriever.excludes == [("entities", set()), ("entities", {"1", "2"})]
+
+
+def test_search_log_has_the_ranks_of_the_shown_passages():
+    outputs = [step(1, "Search[a]"), step(2, "Search[a]"), step(3, "Finish[3]")]
+    react, _, _, _ = run(outputs, skip_seen="passage")
+    assert [s["ranks"] for s in react.search_log] == [[1, 2, 3], [4, 5, 6]]
+
+
+# ---------------------------------------------------------------------------
+# Round 2: prompt length limit / 第二轮：prompt 长度上限
+# ---------------------------------------------------------------------------
+
+
+def test_max_prompt_tokens_forces_the_answer():
+    _, prompts, _, _ = run([step(1, "Search[a]"), step(2, "Finish[3]")])
+    # A limit just below the length of the second prompt: round 2 is not generated, the answer is forced with
+    # round 1 in the prompt.
+    # 上限刚好低于第二个 prompt 的长度：第 2 轮不再生成，强制作答的 prompt 里有第 1 轮。
+    react, limited, _, pred = run([step(1, "Search[a]"), "4]"], max_prompt_tokens=len(prompts[1]) - 1)
+    assert limited[0] == prompts[0]
+    assert limited[1] == prompts[1][: -len("Thought 2:")] + "Action 2: Finish["
+    assert pred == "4" and react.finish_reason == "max_prompt" and react.forced_finish
+    assert not react.forced_prompt_without_last_round
+
+
+def test_forced_answer_leaves_out_the_last_round_if_it_does_not_fit():
+    _, prompts, _, _ = run([step(1, "Search[a]"), step(2, "Finish[3]")])
+    base = prompts[0][: -len("Thought 1:")]  # instruction + examples + question / 指令 + 示例 + 问题
+    short = base + "Action 1: Finish["
+    # context_limit leaves room for exactly the short prompt and the 32 answer tokens (FINISH_MAX_NEW_TOKENS).
+    # context_limit 正好放得下短 prompt 和 32 个答案 token（FINISH_MAX_NEW_TOKENS）。
+    react, limited, _, _ = run(
+        [step(1, "Search[a]"), "4]"], max_prompt_tokens=len(prompts[1]) - 1, context_limit=len(short) + 32
+    )
+    assert limited[-1] == short
+    assert react.forced_prompt_without_last_round and react.finish_reason == "max_prompt"
+
+
+def test_prompt_tokens_per_call_is_recorded():
+    class CountingLLM(FakeLLM):
+        def generate(self, messages, **kwargs):
+            text = super().generate(messages, **kwargs)
+            self.last_usage = {"prompt_tokens": len(messages[1]["content"]), "output_tokens": 1}
+            return text
+
+    llm = CountingLLM([step(1, "Search[a]"), step(2, "Finish[3]")])
+    react = ReAct(llm, FakeRetriever())
+    react.inference("How many?")
+    assert react.prompt_tokens_per_call == [len(p) for p in llm.prompts]
+    assert react.usage["prompt_tokens"] == max(react.prompt_tokens_per_call)
+
+
+# ---------------------------------------------------------------------------
+# Round 2: compression / 第二轮：压缩
+# ---------------------------------------------------------------------------
+
+
+def test_compress_step_replaces_the_passages_with_the_summary():
+    outputs = [step(1, "Search[a]"), "Summary of a.", step(2, "Search[c]"), "  ", step(3, "Finish[3]")]
+    react, prompts, _, pred = run(outputs, compress="step")
+    # The compression call: question, the passages in the Observation format, the instruction.
+    # 压缩调用：问题、按 Observation 格式的段落、指令。
+    assert prompts[1].startswith(
+        "Question: How many?\nPassages:\nDoc 1 (Title: Title 1) text 1-1\nDoc 2 (Title: Title 2) text 2-1\n"
+        "Doc 3 (Title: Title 1) text 1-2\nSummarize the information"
+    )
+    assert "Observation 1: Summary of a.\n" in prompts[2] and "text 1-1" not in prompts[2]
+    # An empty summary -> "No relevant information."   摘要为空 -> "No relevant information."
+    assert "Observation 2: No relevant information.\n" in prompts[4]
+    # The compression calls are logged apart from the ReAct outputs.   压缩调用和 ReAct 的输出分开记录。
+    assert react.llm_outputs == [outputs[0], outputs[2], outputs[4]]
+    assert [(c["step"], c["doc_ids"], c["output"]) for c in react.compress_log] == [
+        (1, ["1-1", "2-1", "1-2"], "Summary of a."),
+        (2, ["6-1", "1-1", "2-1"], "  "),
+    ]
+    assert pred == "3"
+
+
+def test_compress_cumulative_keeps_one_knowledge_text_at_the_end():
+    outputs = [step(1, "Search[a]"), "K1", step(2, "Search[c]"), "K2", step(3, "Finish[3]")]
+    react, prompts, _, _ = run(outputs, compress="cumulative")
+    assert "Known information: \nNew passages:\nDoc 1 (Title: Title 1)" in prompts[1]
+    assert prompts[2].endswith("Observation 1: Knowledge updated.\nKnowledge so far:\nK1\nThought 2:")
+    assert "Known information: K1\nNew passages:\nDoc 1 (Title: Title 6)" in prompts[3]
+    assert prompts[4].endswith("Knowledge so far:\nK2\nThought 3:") and prompts[4].count("Knowledge so far:") == 1
+    assert format_knowledge("") == ""
+
+
+# ---------------------------------------------------------------------------
+# Oracle / Oracle
+# ---------------------------------------------------------------------------
+
+GOLD = [{"id": f"{n}-1", "title": f"Title {n}", "contents": f"text {n}"} for n in (1, 2)]
+
+
+def oracle(outputs, gold=GOLD, **switches):
+    llm = FakeLLM(outputs)
+    react = ReAct(llm, None, **switches)
+    path, pred = react.oracle_inference("How many?", gold)
+    return react, llm.prompts, path, pred
+
+
+def test_oracle_model_finishes():
+    react, prompts, path, pred = oracle([" There are two.\nAction 2: Finish[2]\nObservation 2:"])
+    assert prompts[0].endswith(
+        "Question: How many?\nThought 1: I need to find the documents relevant to the question.\n"
+        "Action 1: Search[How many?]\n"
+        "Observation 1: Doc 1 (Title: Title 1) text 1\nDoc 2 (Title: Title 2) text 2\nThought 2:"
+    )
+    assert pred == "2" and react.finish_reason == "model" and not react.forced_finish
+    assert react.oracle_info == {"given": 2, "dropped_for_length": 0, "replaced_action": None}
+    assert [d["id"] for d in path[0]["docs"]] == ["1-1", "2-1"] and path[1] == {
+        "think": "There are two.",
+        "prediction": "2",
+    }
+
+
+def test_oracle_other_action_is_replaced_by_the_forced_answer():
+    react, prompts, _, pred = oracle([" Let me check.\nAction 2: Search[more]\nObservation 2:", "2]"])
+    assert prompts[1].endswith("text 2\nThought 2: Let me check.\nAction 2: Finish[")
+    assert pred == "2" and react.finish_reason == "forced" and react.forced_finish
+    assert react.oracle_info["replaced_action"] == "search"
+    # No "Action 2:" at all: the first line is the thought, then the forced answer.
+    # 完全没有 "Action 2:"：第一行当作 thought，然后强制作答。
+    react, prompts, _, _ = oracle([" Just thinking\nmore", "3]"])
+    assert prompts[1].endswith("Thought 2: Just thinking\nAction 2: Finish[")
+    assert react.oracle_info["replaced_action"] == "invalid"
+
+
+def test_oracle_long_prompts():
+    _, prompts, _, _ = oracle([" x\nAction 2: Finish[2]"])
+    # Longer than max_prompt_tokens: no thought, the answer is forced right after Observation 1.
+    # 超过 max_prompt_tokens：不生成 thought，紧接 Observation 1 强制作答。
+    react, limited, _, pred = oracle(["5]"], max_prompt_tokens=len(prompts[0]) - 1)
+    assert len(limited) == 1 and limited[0].endswith("text 2\nAction 2: Finish[")
+    assert react.finish_reason == "max_prompt" and pred == "5"
+    # Does not fit in the context: passages are dropped from the end.   放不进上下文：从末尾去掉段落。
+    react, _, path, _ = oracle([" x\nAction 2: Finish[1]"], context_limit=len(prompts[0]) - 1 + 1024)
+    assert react.oracle_info["given"] == 1 and react.oracle_info["dropped_for_length"] == 1
+    assert [d["id"] for d in path[0]["docs"]] == ["1-1"]
 
 
 # ---------------------------------------------------------------------------

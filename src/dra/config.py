@@ -155,6 +155,18 @@ REACT_TOPK = 3
 # Phase 2 controller: Search steps in a row without a new entity before a redirect (05 --stagnation_k).
 # Phase 2 控制器：连续多少次 Search 没有新实体就 redirect（05 --stagnation_k）。
 REACT_STAGNATION_K = 2
+# Phase 2 round 2 (docs/phase2_experiment_plan.md, local): every round-2 run forces the answer when a prompt is
+# longer than ROUND2_MAX_PROMPT_TOKENS (05 --max_prompt_tokens; cluster/phase2_submit.sh passes it), leaving room
+# below VLLM_MAX_MODEL_LEN for one more round (a Thought of up to 1024 tokens and an Observation).
+# A compression call writes at most COMPRESS_MAX_NEW_TOKENS (05 --compress_max_new_tokens).
+# The oracle gives at most ORACLE_MAX_PASSAGES relevant passages, as the official Oracle retriever with top-k 50.
+# Phase 2 第二轮：每个第二轮的运行在 prompt 超过 ROUND2_MAX_PROMPT_TOKENS 时强制作答（05 --max_prompt_tokens；
+# 由 cluster/phase2_submit.sh 传入），在 VLLM_MAX_MODEL_LEN 之下给再一轮（最长 1024 token 的 Thought 和一个
+# Observation）留出位置。每次压缩调用最多写 COMPRESS_MAX_NEW_TOKENS 个 token（05 --compress_max_new_tokens）。
+# Oracle 最多给 ORACLE_MAX_PASSAGES 个相关段落，与官方 Oracle 检索器 top-k 50 时相同。
+ROUND2_MAX_PROMPT_TOKENS = 11000
+COMPRESS_MAX_NEW_TOKENS = 512
+ORACLE_MAX_PASSAGES = 50
 
 # Answer scoring, same as the official run_evalution.py (line 331 and soft_exact_match(decimals=3)):
 # exact match plus soft match at these tolerances (%). Table 8 reports 10/20/50/90.

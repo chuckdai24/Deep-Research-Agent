@@ -41,14 +41,25 @@ Outputs / 输出：
 
 Phase 2 switches for react (all off = official ReAct; see methods/react.py):
 ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）：
-    --memory                 memory block at the end of the prompt / prompt 末尾的记忆块
-    --skip_seen passage      never show a passage twice / 同一段落不展示两次
-    --controller redirect    redirect after --stagnation_k searches without a new entity, then stop
-                             连续 --stagnation_k 次检索没有新实体就 redirect，之后仍没有就停止
-    --save_prompts           also write each question's last prompt (field final_prompt)
-                             同时写出每题最后一次的 prompt（字段 final_prompt）
-    Dev subset (200 validation questions, scripts/make_dev_subset.py) / dev 子集（200 道验证集题目）：
+    --memory [--memory_format v1|v2]   memory block at the end of the prompt / prompt 末尾的记忆块
+    --skip_seen passage|document       never show a passage twice / a passage of a document already shown
+                                       同一段落不展示两次 / 不展示已出现过的文档的段落
+    --controller redirect              a reminder after --stagnation_k searches without a new document
+                                       (--redirect_stop: then stop, as in phase2-v1)
+                                       连续 --stagnation_k 次检索没有新文档就提醒
+                                       （--redirect_stop：之后停止，同 phase2-v1）
+    --compress step|cumulative         LLM summaries instead of the passages / 用 LLM 摘要代替段落
+    --max_prompt_tokens N              force the answer when a prompt is longer (round 2: 11000)
+                                       prompt 超过 N 个 token 时强制作答（第二轮：11000）
+    --save_prompts                     also write each question's last prompt (field final_prompt)
+                                       同时写出每题最后一次的 prompt（字段 final_prompt）
+    Dev subset (400 validation questions, scripts/make_dev_subset.py) / dev 子集（400 道验证集题目）：
     --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt
+
+Oracle (--method oracle, diagnostic): the ReAct prompt with all relevant passages (qrels) given in round 1,
+then the model answers (methods/react.py, ReAct.oracle_inference). Needs --qrels and the corpus, no index.
+Oracle（--method oracle，诊断）：ReAct 的 prompt，第 1 轮直接给出全部相关段落（qrels），然后模型作答
+（methods/react.py，ReAct.oracle_inference）。需要 --qrels 和语料，不需要索引。
 
 Backend (--backend) / 后端（--backend）：
     hf     HuggingFace transformers (llm.py), one question at a time; used for all Phase 1 results.
@@ -81,10 +92,10 @@ from dra.data import load_passages, load_qrels, load_queries, read_trec_run
 from dra.evaluation import entity_recall_at_k, load_official_answer_metric, score_answer, summarize_answer_scores
 from dra.llm import DTYPES, LLM, extract_tag, parse_answer, resolve_dtype
 from dra.logging_utils import log_args, setup_logging
-from dra.methods.react import CONTROLLERS, SKIP_SEEN
+from dra.methods.react import COMPRESS, CONTROLLERS, MEMORY_FORMATS, SKIP_SEEN
 from dra.utils import set_seed
 
-METHODS = ("single_retrieval", "react")
+METHODS = ("single_retrieval", "react", "oracle")
 
 
 def parse_args():
@@ -140,7 +151,8 @@ def parse_args():
         "--qrels",
         type=Path,
         default=config.QRELS_PATH,
-        help="react: relevant passages, for the retrieval metrics / ReAct：相关段落标注，用于检索指标",
+        help="react: relevant passages, for the retrieval metrics; oracle: the passages given "
+        "/ ReAct：相关段落标注，用于检索指标；Oracle：交给模型的段落",
     )
     parser.add_argument(
         "--max_iter",
@@ -173,22 +185,66 @@ def parse_args():
         "--skip_seen",
         choices=SKIP_SEEN,
         default="none",
-        help="react: 'passage' = never show a passage twice, show the next-ranked ones "
-        "/ ReAct：'passage' = 同一段落不展示两次，改为展示排名靠后的",
+        help="react: 'passage' = never show a passage twice; 'document' = never show a passage of a document "
+        "shown in an earlier Search; the next-ranked ones are shown instead / ReAct：'passage' = 同一段落不展示两次；"
+        "'document' = 不展示之前的 Search 里出现过的文档的段落；改为展示排名靠后的",
     )
     parser.add_argument(
         "--controller",
         choices=CONTROLLERS,
         default="none",
-        help="react: 'redirect' = redirect after --stagnation_k searches without a new entity, stop if the next "
-        "search has none either / ReAct：'redirect' = 连续 --stagnation_k 次检索没有新实体就 redirect，"
-        "下一次仍没有就停止",
+        help="react: 'redirect' = a reminder after --stagnation_k searches in a row without a new document (see "
+        "--redirect_stop) / ReAct：'redirect' = 连续 --stagnation_k 次检索没有新文档就提醒（见 --redirect_stop）",
     )
     parser.add_argument(
         "--stagnation_k",
         type=int,
         default=config.REACT_STAGNATION_K,
         help="react: searches in a row without a new entity before a redirect / ReAct：触发 redirect 的连续次数",
+    )
+    parser.add_argument(
+        "--memory_format",
+        choices=MEMORY_FORMATS,
+        default="v1",
+        help="react, with --memory: 'v1' = titles with passage ids (phase2-v1); 'v2' = question, document titles "
+        "and a hint (round 2) / ReAct，配合 --memory：'v1' = 标题加段落 id（phase2-v1）；"
+        "'v2' = 问题、文档标题和提示（第二轮）",
+    )
+    parser.add_argument(
+        "--redirect_stop",
+        action="store_true",
+        help="react, with --controller redirect: force the answer if the search after a reminder finds no new "
+        "document either (phase2-v1) / ReAct，配合 --controller redirect：提醒后的检索仍没有新文档就强制作答"
+        "（phase2-v1）",
+    )
+    parser.add_argument(
+        "--compress",
+        choices=COMPRESS,
+        default="none",
+        help="react: 'step' = each Search's passages replaced by an LLM summary; 'cumulative' = merged into one "
+        "knowledge text at the end of the prompt / ReAct：'step' = 每次 Search 的段落换成 LLM 摘要；"
+        "'cumulative' = 合并成一份知识放在 prompt 末尾",
+    )
+    parser.add_argument(
+        "--compress_max_new_tokens",
+        type=int,
+        default=config.COMPRESS_MAX_NEW_TOKENS,
+        help="react, --compress: max tokens of a summary / ReAct，--compress：摘要最多多少 token",
+    )
+    parser.add_argument(
+        "--max_prompt_tokens",
+        type=int,
+        default=None,
+        help="react / oracle: force the answer when a prompt is longer than this (round 2: 11000; default: no "
+        "check, official) / ReAct / Oracle：prompt 超过这么多 token 时强制作答"
+        "（第二轮：11000；默认不检查，与官方一致）",
+    )
+    parser.add_argument(
+        "--oracle_max_passages",
+        type=int,
+        default=config.ORACLE_MAX_PASSAGES,
+        help="oracle: relevant passages given at most, in qrels order (official Oracle retriever: top-k) "
+        "/ Oracle：最多给多少个相关段落，按 qrels 顺序（官方 Oracle 检索器：前 k 个）",
     )
     parser.add_argument(
         "--save_prompts",
@@ -427,7 +483,7 @@ def one_at_a_time(answer):
 
 def make_react(args, llm, logger):
     from dra.data import CorpusReader, load_passage_ids
-    from dra.methods.react import ReAct, interleave_rankings, reasoning_path_for_output
+    from dra.methods.react import interleave_rankings, reasoning_path_for_output
     from dra.retrieval import ContrieverEncoder, DenseRetriever, StepRetriever
 
     # Retriever, set up as in step 3 (official query settings: 64 tokens, fp16), plus the line positions of
@@ -454,21 +510,19 @@ def make_react(args, llm, logger):
     logger.info("Index vectors: %d", dense.index.ntotal)
     corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache)
     retriever = StepRetriever(dense, corpus, topk=args.topk, eval_k=args.eval_k)
-    react = ReAct(
-        llm,
-        retriever,
-        max_iter=args.max_iter,
-        memory=args.memory,
-        skip_seen=args.skip_seen,
-        controller=args.controller,
-        stagnation_k=args.stagnation_k,
-    )
+    react = build_react(args, llm, retriever)
     logger.info(
-        "ReAct switches: memory=%s, skip_seen=%s, controller=%s, stagnation_k=%d",
+        "ReAct switches: memory=%s (%s), skip_seen=%s, controller=%s, stagnation_k=%d, redirect_stop=%s, "
+        "compress=%s, max_prompt_tokens=%s, context_limit=%s",
         args.memory,
+        args.memory_format,
         args.skip_seen,
         args.controller,
         args.stagnation_k,
+        args.redirect_stop,
+        args.compress,
+        args.max_prompt_tokens,
+        react.context_limit,
     )
     # Relevant passages per question, for entity recall of the merged ranking (as in the official code).
     # 每题的相关段落，用于计算合并排序的实体召回（与官方一致）。
@@ -521,6 +575,13 @@ def make_react(args, llm, logger):
             "num_redirects": react.num_redirects,
             "redirect_successes": react.redirect_successes,
             "search_log": react.search_log,
+            # Round 2: prompt tokens of every ReAct call, whether the forced answer had to leave out the last
+            # round, and the compression calls (input passage ids, output, tokens, seconds).
+            # 第二轮：每次 ReAct 调用的 prompt token 数、强制作答是否不得不去掉最后一轮、压缩调用
+            # （输入段落 id、输出、token 数、秒数）。
+            "prompt_tokens_per_call": react.prompt_tokens_per_call,
+            "forced_prompt_without_last_round": react.forced_prompt_without_last_round,
+            "compress_log": react.compress_log,
             **react.usage,
             **{key: round(value, 2) for key, value in timing.items()},
         }
@@ -560,6 +621,94 @@ def make_react(args, llm, logger):
     return one_at_a_time(answer), 1
 
 
+def build_react(args, llm, retriever):
+    """
+    The ReAct agent with the switches of the command line (also used by the oracle, without a retriever).
+    context_limit: vLLM cannot take more than max_model_len tokens; the HF reader has no such limit here.
+    按命令行开关构造 ReAct 智能体（Oracle 也用它，不带检索器）。
+    context_limit：vLLM 最多接受 max_model_len 个 token；HF 阅读器这里没有这个上限。
+    """
+    from dra.methods.react import ReAct
+
+    return ReAct(
+        llm,
+        retriever,
+        max_iter=args.max_iter,
+        memory=args.memory,
+        memory_format=args.memory_format,
+        skip_seen=args.skip_seen,
+        controller=args.controller,
+        stagnation_k=args.stagnation_k,
+        redirect_stop=args.redirect_stop,
+        compress=args.compress,
+        compress_max_new_tokens=args.compress_max_new_tokens,
+        max_prompt_tokens=args.max_prompt_tokens,
+        context_limit=args.max_model_len if args.backend == "vllm" else None,
+    )
+
+
+def read_qrels_in_order(path):
+    """
+    {query_id: [relevant passage ids in file order]}; the official Oracle retriever keeps this order
+    (data.load_qrels returns sets, without order).
+    {题目 id: [按文件顺序的相关段落 id]}；官方 Oracle 检索器保持这个顺序（data.load_qrels 返回集合，没有顺序）。
+    """
+    qrels = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                qid, _iteration, doc_id, relevance = line.split()
+                if int(relevance) > 0 and doc_id not in qrels.setdefault(qid, []):
+                    qrels[qid].append(doc_id)
+    return qrels
+
+
+def make_oracle(args, llm, queries, logger):
+    """
+    Oracle (diagnostic): every question gets its relevant passages (qrels, file order, at most
+    --oracle_max_passages) in the Observation of round 1 of the ReAct prompt (ReAct.oracle_inference).
+    No index: the passages are read from the corpus by id.
+    Oracle（诊断）：每道题的相关段落（qrels，文件顺序，最多 --oracle_max_passages 个）放在 ReAct prompt
+    第 1 轮的 Observation 里（ReAct.oracle_inference）。不用索引：按 id 从语料里读段落。
+    """
+    from dra.methods.react import reasoning_path_for_output
+
+    qrels = read_qrels_in_order(args.qrels)
+    gold_of = {q["id"]: qrels.get(q["id"], []) for q in queries}
+    needed = {pid for ids in gold_of.values() for pid in ids[: args.oracle_max_passages]}
+    id_to_passage = load_passages(args.corpus_path, wanted_ids=needed)
+    logger.info("Oracle passages needed: %d, found in the corpus: %d", len(needed), len(id_to_passage))
+    react = build_react(args, llm, retriever=None)
+
+    def answer(q):
+        gold = gold_of[q["id"]]
+        docs = [id_to_passage[pid] for pid in gold[: args.oracle_max_passages] if pid in id_to_passage]
+        reasoning_path, prediction = react.oracle_inference(q["question"], docs, generation_temp=args.temperature)
+        info = react.oracle_info
+        fields = {
+            "reasoning_path": reasoning_path_for_output(reasoning_path),
+            "llm_outputs": react.llm_outputs,
+            "finish_reason": react.finish_reason,
+            "forced_finish": react.forced_finish,
+            # Relevant passages: all in the qrels, given to the model, left out by --oracle_max_passages, and
+            # left out because the prompt did not fit; the action replaced by the forced answer (None = Finish).
+            # 相关段落：qrels 里的全部、交给模型的、因 --oracle_max_passages 去掉的、因 prompt 放不下去掉的；
+            # 被强制作答替换掉的动作（None = 模型自己 Finish）。
+            "oracle_num_gold": len(gold),
+            "oracle_given": info["given"],
+            "oracle_cut_by_max_passages": max(len(gold) - args.oracle_max_passages, 0),
+            "oracle_dropped_for_length": info["dropped_for_length"],
+            "oracle_replaced_action": info["replaced_action"],
+            "prompt_tokens_per_call": react.prompt_tokens_per_call,
+            **react.usage,
+        }
+        if args.save_prompts:
+            fields["final_prompt"] = react.last_prompt
+        return {"prediction": prediction, "fields": fields}
+
+    return one_at_a_time(answer), 1
+
+
 # ---------------------------------------------------------------------------
 # Summary / 汇总
 # ---------------------------------------------------------------------------
@@ -582,6 +731,14 @@ def summarize(records, method, tolerances):
     if method == "single_retrieval":
         summary["no_answer_tag"] = sum(r["prediction"] is None for r in records)
         summary["hit_max_new_tokens"] = sum(r["hit_max_new_tokens"] for r in records)
+    elif method == "oracle":
+        summary["finish_reasons"] = dict(Counter(r["finish_reason"] for r in records))
+        summary["replaced_actions"] = dict(Counter(str(r["oracle_replaced_action"]) for r in records))
+        summary["mean_gold_passages"] = sum(r["oracle_num_gold"] for r in records) / n
+        summary["mean_passages_given"] = sum(r["oracle_given"] for r in records) / n
+        summary["questions_cut_by_max_passages"] = sum(r["oracle_cut_by_max_passages"] > 0 for r in records)
+        summary["questions_dropped_for_length"] = sum(r["oracle_dropped_for_length"] > 0 for r in records)
+        summary["max_prompt_tokens_seen"] = max((r["prompt_tokens"] for r in records), default=0)
     else:
         summary["forced_finish"] = sum(r["forced_finish"] for r in records)
         summary["mean_num_searches"] = sum(r["num_searches"] for r in records) / n
@@ -603,6 +760,16 @@ def summarize(records, method, tolerances):
                 summary["searches_without_new_entity"] = (
                     100 * sum(s["new_entities"] == 0 for s in searches) / len(searches)
                 )
+        # Round 2 fields (older records have none).   第二轮的字段（旧记录没有）。
+        round2 = [r for r in records if "prompt_tokens_per_call" in r]
+        if round2:
+            summary["max_prompt_tokens_seen"] = max((r["prompt_tokens"] for r in round2), default=0)
+            summary["forced_prompt_without_last_round"] = sum(r["forced_prompt_without_last_round"] for r in round2)
+            calls = [c for r in round2 for c in r["compress_log"]]
+            if calls:
+                summary["compress_calls"] = len(calls)
+                summary["mean_compress_seconds"] = sum(c["seconds"] for c in calls) / len(calls)
+                summary["compress_hit_max_new_tokens"] = sum(bool(c.get("hit_max_new_tokens")) for c in calls)
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:
@@ -679,6 +846,8 @@ def main():
     #    方法：answer_batch(题目列表) -> 每题的预测和字段（见上面的函数）。
     if args.method == "single_retrieval":
         answer_batch, batch_size = make_single_retrieval(args, llm, queries, logger)
+    elif args.method == "oracle":
+        answer_batch, batch_size = make_oracle(args, llm, queries, logger)
     else:
         answer_batch, batch_size = make_react(args, llm, logger)
 
@@ -763,6 +932,28 @@ def main():
     write_summary(args, logger)
 
 
+def run_info(args):
+    """
+    All arguments (paths as strings), the git commit of the repository and the vLLM version (None if missing).
+    全部参数（路径转成字符串）、仓库的 git 提交号和 vLLM 版本（没有时为 None）。
+    """
+    import subprocess
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=config.REPO_ROOT, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    try:
+        vllm_version = version("vllm")
+    except PackageNotFoundError:
+        vllm_version = None
+    arguments = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
+    return {"arguments": arguments, "git_commit": commit, "vllm_version": vllm_version}
+
+
 def write_summary(args, logger):
     """
     Summary over all records of the results file, logged and written to <output>_summary.json.
@@ -771,12 +962,16 @@ def write_summary(args, logger):
     tolerances = config.SOFT_MATCH_TOLERANCES
     records = load_finished(args.output, logger)
     summary = summarize(records, args.method, tolerances)
+    # How this summary was made: every argument, the git commit and the vLLM version, so the results file can
+    # be traced back to the exact setup (also in results/logs/).
+    # 这份汇总是怎么得到的：全部参数、git 提交号和 vLLM 版本，这样结果文件能追溯到确切的设置（日志里也有）。
+    summary["run"] = run_info(args)
     logger.info("Questions in %s: %d", args.output, len(records))
     logger.info("Exact match: %.2f%%", summary["exact_match"])
     for pct in tolerances:
         logger.info("Soft match %4.0f%%: %.2f%%", pct, summary["soft_match"][pct])
     for key, value in summary.items():
-        if key not in ("exact_match", "soft_match", "num_queries"):
+        if key not in ("exact_match", "soft_match", "num_queries", "run"):
             logger.info("%s: %s", key, round(value, 4) if isinstance(value, float) else value)
 
     summary_path = args.output.with_name(args.output.stem + "_summary.json")

@@ -176,6 +176,14 @@ class LLM:
         }
         return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
 
+    def count_tokens(self, messages):
+        """
+        Number of prompt tokens generate() would send for these messages (same chat format), without generating.
+        generate() 对这些消息会送入的 prompt token 数（同样的对话格式），不生成。
+        """
+        text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        return len(self.tokenizer(text)["input_ids"])
+
 
 # ---------------------------------------------------------------------------
 # Output parsing / 输出解析

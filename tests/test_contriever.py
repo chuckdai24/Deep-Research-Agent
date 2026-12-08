@@ -130,3 +130,15 @@ def test_step_retriever_skips_excluded_passages(index_path, tmp_path):
     # Everything excluded: no passages, no error.   全部被排除：没有段落，也不报错。
     docs, _ = retriever.search_for_step("q", exclude={"a-1", "b-1", "c-1"})
     assert docs == []
+
+
+def test_step_retriever_skips_excluded_documents(index_path, tmp_path):
+    # Phase 2 --skip_seen document: every passage of an excluded document (id before the last "-") is skipped.
+    # Phase 2 --skip_seen document：被排除的文档（id 最后一个 "-" 之前的部分）的所有段落都跳过。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "b-2"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "b-2"], FakeEncoder({"q": [0, 1]}))
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=2, eval_k=3)
+
+    docs, ranked = retriever.search_for_step("q", exclude_entities={"b"})
+    assert [d["id"] for d in docs] == ["a-1"]
+    assert [doc_id for doc_id, _ in ranked] == ["b-1", "b-2", "a-1"]

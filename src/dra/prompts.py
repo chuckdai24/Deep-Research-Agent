@@ -75,31 +75,78 @@ Here are some examples.\n"""
 # Phase 2 对 ReAct prompt 的补充（我们的方法；官方 prompt 里没有）。措辞由小组决定；所有开关关闭时 prompt 与官方完全相同。
 # ---------------------------------------------------------------------------
 
-# --memory: one sentence added to the instruction, after the three actions.
-# --memory：在指令里三种动作之后加的一句。
+# --memory (--memory_format v1, phase2-v1): one sentence added to the instruction, after the three actions.
+# --memory（--memory_format v1，phase2-v1）：在指令里三种动作之后加的一句。
 REACT_MEMORY_LINE = "Memory lists the documents that have already been shown.\n"
 
-# --controller redirect: added once, at the end of the prompt, after k searches in a row without a new entity.
-# --controller redirect：连续 k 次检索都没有新实体后，在 prompt 末尾加一次。
-REACT_REDIRECT = """Your last {k} searches returned no new entities.
-Do not repeat or paraphrase earlier queries.
-Before answering, try ONE different search that could reveal entities not yet seen, for example:
+# --memory --memory_format v2 (round 2): the sentence in the instruction, and the hint at the end of the block.
+# --memory --memory_format v2（第二轮）：指令里的那一句，以及记忆块末尾的提示句。
+REACT_MEMORY_LINE_V2 = "Memory repeats the question and lists the documents already found.\n"
+REACT_MEMORY_HINT_V2 = "Search for other relevant documents that are not listed above yet.\n"
+
+# --controller redirect: added once, at the end of the prompt, after k searches in a row without a new document.
+# Round 2 wording ("documents"; phase2-v1 said "entities" and always "Your last {k} searches").
+# --controller redirect：连续 k 次检索都没有新文档后，在 prompt 末尾加一次。
+# 第二轮的措辞（"documents"；phase2-v1 用的是 "entities"，而且总是 "Your last {k} searches"）。
+REACT_REDIRECT_BODY = """Do not repeat or paraphrase earlier queries.
+Before answering, try ONE different search that could reveal documents not yet seen, for example:
 - search a different part of the question's condition,
 - use a synonym, a related category, or a list-style query (e.g. "list of ..."),
 - narrow down to a sub-group (a time period, a region, a type).
 """
 
+# --compress step: one extra LLM call after every Search; its output replaces the passages in the Observation.
+# --compress step：每次 Search 之后多调用一次 LLM；它的输出代替 Observation 里的段落。
+COMPRESS_STEP_TEMPLATE = """Question: {question}
+Passages:
+{passages}Summarize the information in these passages that is relevant to the question in a few sentences.
+Mention the document titles. Keep all names, numbers, dates and units exactly as written.
+If nothing is relevant, write "No relevant information."
+"""
 
-def react_instruction(memory=False):
+# --compress cumulative: one extra LLM call after every Search; its output is the new knowledge, put at the end of
+# the prompt ("Knowledge so far:"); the Observation is only COMPRESS_CUMULATIVE_OBSERVATION.
+# --compress cumulative：每次 Search 之后多调用一次 LLM；它的输出就是新的知识，放在 prompt 末尾
+# （"Knowledge so far:"）；Observation 只写 COMPRESS_CUMULATIVE_OBSERVATION。
+COMPRESS_CUMULATIVE_TEMPLATE = """Question: {question}
+Known information: {knowledge}
+New passages:
+{passages}Update the known information with the new passages. Keep everything in the known information,
+add what is relevant to the question from the new passages, and remove nothing unless it is contradicted.
+Mention the document titles. Keep all names, numbers, dates and units exactly as written.
+"""
+COMPRESS_CUMULATIVE_OBSERVATION = "Knowledge updated."
+
+# Oracle (diagnostic): the first round, written for the model; Observation 1 holds all relevant passages.
+# Oracle（诊断）：替模型写好的第一轮；Observation 1 里是全部相关段落。
+ORACLE_THOUGHT = "I need to find the documents relevant to the question."
+
+
+def react_instruction(memory=False, memory_format="v1"):
     """
-    The ReAct instruction; with memory=True the memory sentence is inserted before "Here are some examples."
-    ReAct 指令；memory=True 时在 "Here are some examples." 之前插入记忆那一句。
+    The ReAct instruction; with memory=True the memory sentence of memory_format is inserted before
+    "Here are some examples."
+    ReAct 指令；memory=True 时在 "Here are some examples." 之前插入 memory_format 对应的记忆那一句。
     """
     if not memory:
         return REACT_INSTRUCTION
+    line = REACT_MEMORY_LINE_V2 if memory_format == "v2" else REACT_MEMORY_LINE
     anchor = "Here are some examples.\n"
     assert REACT_INSTRUCTION.endswith(anchor)
-    return REACT_INSTRUCTION[: -len(anchor)] + REACT_MEMORY_LINE + anchor
+    return REACT_INSTRUCTION[: -len(anchor)] + line + anchor
+
+
+def redirect_text(k):
+    """
+    The controller's reminder after k searches in a row without a new document.
+    控制器在连续 k 次检索都没有新文档之后的提醒。
+    """
+    first = (
+        "Your last search returned no new documents.\n"
+        if k == 1
+        else f"Your last {k} searches returned no new documents.\n"
+    )
+    return first + REACT_REDIRECT_BODY
 
 
 def passage_title(doc):
@@ -129,3 +176,32 @@ def format_memory(memory):
     for entry in memory.values():
         lines.append(f"- {entry['title']}: {', '.join(entry['passage_ids'])}")
     return "\n".join(lines) + "\n"
+
+
+def format_memory_v2(question, memory):
+    """
+    The round-2 memory block (--memory_format v2): the question again, the titles of the documents shown so far
+    (no passage ids, separated by "; " because titles may contain commas) and a hint.
+    第二轮的记忆块（--memory_format v2）：再写一遍问题、到目前为止展示过的文档标题（不写段落 id；用 "; " 分隔，
+    因为标题里可能有逗号），以及一句提示。
+
+    memory: as in format_memory.   与 format_memory 相同。
+    Returns e.g. / 例如返回：
+        Memory:
+        Question: How many ...?
+        Documents found: Coatesia; Rheban, Tasmania
+        Search for other relevant documents that are not listed above yet.
+    An empty memory gives "" (no block before the first search).   记忆为空时返回 ""（第一次检索前没有记忆块）。
+    """
+    if not memory:
+        return ""
+    titles = "; ".join(entry["title"] for entry in memory.values())
+    return f"Memory:\nQuestion: {question}\nDocuments found: {titles}\n" + REACT_MEMORY_HINT_V2
+
+
+def format_knowledge(knowledge):
+    """
+    The knowledge block of --compress cumulative, at the end of the prompt; "" before the first Search.
+    --compress cumulative 的知识块，放在 prompt 末尾；第一次 Search 之前为 ""。
+    """
+    return f"Knowledge so far:\n{knowledge}\n" if knowledge else ""
