@@ -142,3 +142,71 @@ def test_step_retriever_skips_excluded_documents(index_path, tmp_path):
     docs, ranked = retriever.search_for_step("q", exclude_entities={"b"})
     assert [d["id"] for d in docs] == ["a-1"]
     assert [doc_id for doc_id, _ in ranked] == ["b-1", "b-2", "a-1"]
+
+
+class FakeReranker:
+    """Scores from a table by passage text; records what it was given.   按段落文字查表给分；记录收到的输入。"""
+
+    def __init__(self, scores):
+        self.scores = scores
+        self.calls = []
+
+    def score(self, query, texts):
+        self.calls.append((query, list(texts)))
+        return [self.scores[t] for t in texts]
+
+
+def test_step_retriever_reranks_top_results(index_path, tmp_path):
+    # Phase 2 experiment 1: the dense order b, c, a is re-ordered by the reranker's scores; the passages are
+    # scored as "title: text", the same text as in scripts/simulate_rerank.py.
+    # Phase 2 实验 1：稠密检索顺序 b、c、a 按重排器的分数重新排序；段落以 "标题: 正文" 打分，与离线模拟相同。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    reranker = FakeReranker({"B-1: text of b-1": 0.1, "C-1: text of c-1": 0.9, "A-1: text of a-1": 0.5})
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=3, reranker=reranker)
+
+    docs, ranked = retriever.search_for_step("q")
+
+    assert reranker.calls == [("q", ["B-1: text of b-1", "C-1: text of c-1", "A-1: text of a-1"])]
+    assert [d["id"] for d in docs] == ["c-1"]
+    assert ranked == [("c-1", 0.9), ("a-1", 0.5), ("b-1", 0.1)]
+    # Dense rank of the shown passage, for the search_log.   展示段落在稠密检索中的名次，写进 search_log。
+    assert retriever.last_info["dense_ranks"] == [2]
+    assert "rerank_seconds" in retriever.last_info
+
+
+def test_step_retriever_rerank_depth_keeps_the_rest_below(index_path, tmp_path):
+    # Only the top 2 are re-ranked; a (dense rank 3) stays last, with a score below the re-ranked ones.
+    # 只重排前 2 个；a（稠密名次 3）留在最后，分数低于重排过的。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    reranker = FakeReranker({"B-1: text of b-1": 0.2, "C-1: text of c-1": 0.7})
+    retriever = StepRetriever(
+        dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=3, eval_k=3, reranker=reranker, rerank_depth=2
+    )
+
+    docs, ranked = retriever.search_for_step("q", exclude={"c-1"})
+
+    assert [pid for pid, _ in ranked] == ["c-1", "b-1", "a-1"]
+    scores = [s for _, s in ranked]
+    assert scores == sorted(scores, reverse=True)
+    # Exclusion applies after re-ranking.   排除在重排之后进行。
+    assert [d["id"] for d in docs] == ["b-1", "a-1"]
+    assert retriever.last_info["dense_ranks"] == [1, 3]
+
+
+def test_step_retriever_rerank_depth_must_fit(index_path, tmp_path):
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({}))
+    with pytest.raises(ValueError):
+        StepRetriever(
+            dense, CorpusReader(tmp_path / "corpus.jsonl"), eval_k=3, reranker=FakeReranker({}), rerank_depth=4
+        )
+
+
+def test_step_retriever_without_reranker_has_no_info(index_path, tmp_path):
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=3)
+    retriever.search_for_step("q")
+    assert retriever.last_info == {}

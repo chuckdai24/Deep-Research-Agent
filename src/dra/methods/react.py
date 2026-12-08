@@ -509,6 +509,9 @@ class ReAct:
                 "new_entities": len(new_entities),
                 "stagnant": self.stagnant,
                 "controller": action,
+                # With a reranker (experiment 1): dense ranks of the shown passages and re-ranking seconds.
+                # 有重排器时（实验 1）：展示的段落在稠密检索中的名次，以及重排用的秒数。
+                **getattr(self.retriever, "last_info", {}),
             }
         )
         return action

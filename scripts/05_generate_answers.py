@@ -168,6 +168,21 @@ def parse_args():
         "/ ReAct：每次 Search 为评估检索多少个（官方：1000）",
     )
     parser.add_argument(
+        "--reranker",
+        default=None,
+        help=f"react: cross-encoder that re-ranks every Search's top --rerank_depth dense results (Phase 2 "
+        f"experiment 1; round 2: {config.RERANKER_MODEL}); default: none (official) "
+        "/ ReAct：给每次 Search 稠密检索的前 --rerank_depth 个结果重排的交叉编码器（Phase 2 实验 1）；"
+        "默认不重排（官方）",
+    )
+    parser.add_argument(
+        "--rerank_depth",
+        type=int,
+        default=config.RERANK_DEPTH,
+        help="react with --reranker: dense results re-ranked per Search (at most --eval_k) "
+        "/ ReAct 用 --reranker 时：每次 Search 重排多少个稠密检索结果（最多 --eval_k）",
+    )
+    parser.add_argument(
         "--faiss_threads",
         type=int,
         default=None,
@@ -356,6 +371,8 @@ def parse_args():
     args = parser.parse_args()
     if args.topk is None:
         args.topk = config.READER_TOPK if args.method == "single_retrieval" else config.REACT_TOPK
+    if args.reranker and args.method != "react":
+        parser.error("--reranker is only used by --method react")
     return args
 
 
@@ -509,7 +526,26 @@ def make_react(args, llm, logger):
     dense = DenseRetriever(args.index_path, passage_ids, encoder, num_threads=num_threads)
     logger.info("Index vectors: %d", dense.index.ntotal)
     corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache)
-    retriever = StepRetriever(dense, corpus, topk=args.topk, eval_k=args.eval_k)
+    reranker = None
+    if args.reranker:
+        # Phase 2 experiment 1. On the GPU next to the reader (with vLLM: the share left by
+        # --gpu_memory_utilization on the first GPU), like the Contriever query encoder.
+        # Phase 2 实验 1。和阅读器放在同一块 GPU 上（用 vLLM 时：第一块 GPU 上 --gpu_memory_utilization 留下的部分），
+        # 与 Contriever 问题编码器一样。
+        from dra.retrieval.reranker import Reranker
+
+        reranker = Reranker(args.reranker)
+        logger.info(
+            "Reranker %s on %s: depth %d, max_length %d, batch %d",
+            args.reranker,
+            reranker.device,
+            args.rerank_depth,
+            reranker.max_length,
+            reranker.batch_size,
+        )
+    retriever = StepRetriever(
+        dense, corpus, topk=args.topk, eval_k=args.eval_k, reranker=reranker, rerank_depth=args.rerank_depth
+    )
     react = build_react(args, llm, retriever)
     logger.info(
         "ReAct switches: memory=%s (%s), skip_seen=%s, controller=%s, stagnation_k=%d, redirect_stop=%s, "
@@ -770,6 +806,11 @@ def summarize(records, method, tolerances):
                 summary["compress_calls"] = len(calls)
                 summary["mean_compress_seconds"] = sum(c["seconds"] for c in calls) / len(calls)
                 summary["compress_hit_max_new_tokens"] = sum(bool(c.get("hit_max_new_tokens")) for c in calls)
+        # Experiment 1: re-ranking time per Search (part of search_seconds).
+        # 实验 1：每次 Search 的重排用时（算在 search_seconds 里）。
+        reranked = [x["rerank_seconds"] for r in records for x in r.get("search_log", []) if "rerank_seconds" in x]
+        if reranked:
+            summary["mean_rerank_seconds_per_search"] = sum(reranked) / len(reranked)
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:

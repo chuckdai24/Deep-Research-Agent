@@ -179,3 +179,13 @@ ANSWER_DECIMALS = 3
 # (same default as the official run_evalution.py).
 # 随机种子：temperature > 0 时生成带随机性，固定种子才能复现（与官方 run_evalution.py 默认值一致）。
 SEED = 42
+# Phase 2 round 2, experiment 1: cross-encoder re-ranking of every Search's top RERANK_DEPTH dense results
+# (05 --reranker, --rerank_depth). Same settings as the offline simulation (scripts/simulate_rerank.py, jobs
+# 12665721 / 12665722), where MiniLM-L-6 was chosen.
+# Phase 2 第二轮实验 1：用交叉编码器给每次 Search 稠密检索的前 RERANK_DEPTH 个结果重排（05 --reranker、
+# --rerank_depth）。设置与离线模拟相同（scripts/simulate_rerank.py，作业 12665721 / 12665722），
+# 在那里选定了 MiniLM-L-6。
+RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANK_DEPTH = 1000
+RERANK_MAX_LENGTH = 256
+RERANK_BATCH_SIZE = 128

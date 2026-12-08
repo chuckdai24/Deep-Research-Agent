@@ -19,6 +19,7 @@
 #
 # Configurations (each changes one thing compared with baseline) / 配置（每个只比 baseline 改一处）：
 #     baseline              official ReAct / 官方 ReAct
+#     rerank                MiniLM-L-6 cross-encoder re-ranks each Search's top 1000 / MiniLM-L-6 交叉编码器重排每次 Search 的前 1000 个
 #     topk5, topk10         5 / 10 passages per Search / 每次 Search 展示 5 / 10 个段落
 #     memory_v2             memory block: question, documents found, hint / 记忆块：问题、已找到的文档、提示
 #     controller            reminder after every Search without a new document / 每次没有新文档就提醒
@@ -28,9 +29,8 @@
 #     compress_cumulative   one knowledge text, updated after every Search / 一份知识，每次 Search 后更新
 #     oracle                diagnostic: all relevant passages given in round 1 / 诊断：第 1 轮直接给全部相关段落
 # Every configuration also gets --max_prompt_tokens 11000 (forced answer when the prompt is longer) and
-# --save_prompts. Re-ranking (experiment 1) is added after the offline simulation.
+# --save_prompts.
 # 每个配置都加 --max_prompt_tokens 11000（prompt 更长时强制作答）和 --save_prompts。
-# 重排（实验 1）等离线模拟结果出来后再加。
 #
 # Outputs: results/generation/phase2_r2/<split>_<config>.jsonl (+ _summary.json), runs/phase2_r2/<split>_<config>*,
 # job logs results/p2r2_<split>_<config>-<job id>.out. A job that stops is resumed by running the same command
@@ -50,7 +50,7 @@ set -eo pipefail
 # 内存里；vLLM 版 ReAct 用 60G 时峰值约 20G，而用 30G 时每次检索约 16 秒（正常 1.3 秒）。请看 summary 里的
 # mean_search_seconds。
 MEM="${MEM:-40G}"
-ALL=(baseline topk5 topk10 memory_v2 controller skip_passage skip_document compress_step compress_cumulative oracle)
+ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_document compress_step compress_cumulative oracle)
 DEV=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
 
 SPLIT="${1:-}"
@@ -68,6 +68,10 @@ if [ ${#CONFIGS[@]} -eq 0 ]; then CONFIGS=("${ALL[@]}"); fi
 switches() {
     case "$1" in
         baseline)            echo "" ;;
+        # The reranker shares the first GPU with vLLM and the Contriever encoder: vLLM takes a bit less memory
+        # (only its KV cache gets smaller, which one question at a time does not need).
+        # 重排器和 vLLM、Contriever 编码器共用第一块 GPU：vLLM 少占一点显存（只是 KV cache 变小，一次一题用不到）。
+        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.85" ;;
         topk5)               echo "--topk 5" ;;
         topk10)              echo "--topk 10" ;;
         memory_v2)           echo "--memory --memory_format v2" ;;

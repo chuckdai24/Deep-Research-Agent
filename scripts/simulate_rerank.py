@@ -34,11 +34,11 @@ from pathlib import Path
 
 import torch
 from tqdm import tqdm
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from dra import config
 from dra.data import iter_corpus, load_qrels
 from dra.evaluation import entity_id
+from dra.retrieval.reranker import Reranker, passage_text
 
 KS = [1, 3, 5, 10, 20]
 
@@ -66,47 +66,11 @@ def load_texts(corpus_path, wanted):
     """{passage id: "title: text"} for the wanted ids, one scan of the corpus.   扫描一遍语料，取需要的段落文字。"""
     texts = {}
     for doc in iter_corpus(corpus_path, desc="read passages"):
-        pid = doc["id"]
-        if pid in wanted:
-            if "title" in doc:
-                title, text = doc["title"], doc["contents"]
-            else:
-                title, _, text = doc["contents"].partition("\n")
-            texts[pid] = f"{title}: {text}"
+        if doc["id"] in wanted:
+            texts[doc["id"]] = passage_text(doc)
             if len(texts) == len(wanted):
                 break
     return texts
-
-
-class Reranker:
-    """A cross-encoder: one relevance score per (query, passage) pair.   交叉编码器：每对（查询，段落）一个分数。"""
-
-    def __init__(self, model_name, max_length, batch_size, device):
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        dtype = torch.float16 if device.startswith("cuda") else torch.float32
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_name, dtype=dtype).to(device).eval()
-        self.max_length = max_length
-        self.batch_size = batch_size
-        self.device = device
-
-    @torch.no_grad()
-    def score(self, query, passages):
-        scores = []
-        for i in range(0, len(passages), self.batch_size):
-            batch = passages[i : i + self.batch_size]
-            enc = self.tokenizer(
-                [query] * len(batch),
-                batch,
-                padding=True,
-                truncation="only_second",
-                max_length=self.max_length,
-                return_tensors="pt",
-            ).to(self.device)
-            logits = self.model(**enc).logits
-            # One output (relevance score), or two (not relevant / relevant): use the last one.
-            # 一个输出（相关性分数），或两个（不相关 / 相关）：取最后一个。
-            scores.extend(logits[:, -1].float().cpu().tolist())
-        return scores
 
 
 def recall_tables(steps, qrels, questions, ranking_of):
@@ -139,10 +103,14 @@ def main():
     parser.add_argument("stem", help="run files without extension, e.g. runs/react_qwen7b_fp16_vllm")
     parser.add_argument("--corpus", required=True, help="corpus .jsonl / 语料")
     parser.add_argument("--qrels", default=str(config.QRELS_PATH), help="qrels of the split (default: test)")
-    parser.add_argument("--model", default="cross-encoder/ms-marco-MiniLM-L-6-v2", help="cross-encoder / 交叉编码器")
-    parser.add_argument("--depth", type=int, default=1000, help="re-rank the top N of each step (default 1000)")
-    parser.add_argument("--max_length", type=int, default=256, help="tokens per (query, passage) pair")
-    parser.add_argument("--batch_size", type=int, default=128)
+    parser.add_argument("--model", default=config.RERANKER_MODEL, help="cross-encoder / 交叉编码器")
+    parser.add_argument(
+        "--depth", type=int, default=config.RERANK_DEPTH, help="re-rank the top N of each step (default 1000)"
+    )
+    parser.add_argument(
+        "--max_length", type=int, default=config.RERANK_MAX_LENGTH, help="tokens per (query, passage) pair"
+    )
+    parser.add_argument("--batch_size", type=int, default=config.RERANK_BATCH_SIZE)
     parser.add_argument("--limit", type=int, help="only the first N questions (quick test) / 只跑前 N 题")
     parser.add_argument("--out_dir", default=str(config.REPO_ROOT / "results" / "analysis"))
     args = parser.parse_args()

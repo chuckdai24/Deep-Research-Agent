@@ -12,12 +12,15 @@ A small step-by-step demo with 1 question and 4 passages: Project/demo_dense_ret
 1 个问题 + 4 个段落的逐步演示：Project/demo_dense_retrieval.py（在仓库外）。
 """
 
+import time
+
 import numpy as np
 import torch
 from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
 
 from ..evaluation import entity_id
+from .reranker import passage_text
 
 
 def mean_pooling(last_hidden_state, attention_mask):
@@ -203,11 +206,28 @@ class StepRetriever:
     - 排序里存的是 (段落 id, 分数)，而不是完整的段落记录，因为评估只用到 id。
     """
 
-    def __init__(self, dense_retriever, corpus_reader, topk=3, eval_k=1000):
+    def __init__(self, dense_retriever, corpus_reader, topk=3, eval_k=1000, reranker=None, rerank_depth=None):
+        """
+        reranker: Phase 2 experiment 1, a reranker.Reranker (or anything with score(query, texts) -> scores).
+            The top rerank_depth dense results (default: all eval_k) are re-ordered by its scores before the top
+            topk are taken; the passages below keep their dense order. None = official dense ranking.
+            Phase 2 实验 1，一个 reranker.Reranker（或任何有 score(query, texts) -> scores 的对象）。先按它的分数给
+            稠密检索的前 rerank_depth 个结果（默认：全部 eval_k 个）重新排序，再取前 topk 个；更靠后的段落保持
+            稠密检索的顺序。None = 官方的稠密检索排序。
+        """
         self.dense = dense_retriever
         self.corpus = corpus_reader
         self.topk = topk
         self.eval_k = eval_k
+        self.reranker = reranker
+        self.rerank_depth = eval_k if rerank_depth is None else rerank_depth
+        if not 0 < self.rerank_depth <= eval_k:
+            raise ValueError(f"rerank_depth must be between 1 and eval_k ({eval_k}), got {self.rerank_depth}")
+        # Details of the last search_for_step with a reranker (ReAct adds them to its search_log): the dense ranks
+        # (1 = top) of the passages shown, and the seconds spent reading and scoring. Empty without a reranker.
+        # 最近一次带重排的 search_for_step 的细节（ReAct 会写进 search_log）：展示的段落在稠密检索中的名次
+        # （1 = 第一名），以及读段落和打分花的秒数。没有重排器时为空。
+        self.last_info = {}
         # Every index position needs a corpus line; a different count means a different corpus file.
         # 每个索引位置都要对应一行语料；数量不同说明语料文件不对。
         assert len(corpus_reader) == dense_retriever.index.ntotal, (
@@ -232,6 +252,9 @@ class StepRetriever:
             不能再展示其任何段落的文档（段落 id 的 evaluation.entity_id；Phase 2，--skip_seen document）；同样跳过。
         """
         hits = self.dense.search_positions([query], k=self.eval_k, batch_size=1)[0]
+        texts = {}
+        if self.reranker is not None:
+            hits, texts = self._rerank(query, hits)
         ranked = [(self.dense.passage_ids[pos], score) for pos, score in hits]
         if exclude:
             hits = [(pos, score) for pos, score in hits if self.dense.passage_ids[pos] not in exclude]
@@ -241,10 +264,42 @@ class StepRetriever:
             ]
         docs = []
         for pos, _score in hits[: self.topk]:
-            doc = self.corpus.get(pos)
+            doc = texts[pos] if pos in texts else self.corpus.get(pos)
             # Safety check: the line read must be the passage the index points to.
             # 安全检查：读出来的这一行必须是索引指向的那个段落。
             if doc["id"] != self.dense.passage_ids[pos]:
                 raise ValueError(f"corpus line {pos} has id {doc['id']}, expected {self.dense.passage_ids[pos]}")
             docs.append(doc)
+        if self.reranker is not None:
+            dense_rank = self.last_info.pop("_dense_rank")
+            self.last_info["dense_ranks"] = [dense_rank[d["id"]] for d in docs]
         return docs, ranked
+
+    def _rerank(self, query, hits):
+        """
+        Re-order the top rerank_depth hits by the reranker's scores (highest first; equal scores keep the dense
+        order, as in scripts/simulate_rerank.py). Returns (hits, {position: passage record}) with the reranker's
+        scores for the re-ordered part and, below it, the dense hits with their scores shifted to stay lower, so
+        the scores still fall from top to bottom.
+        按重排器的分数给前 rerank_depth 个结果重新排序（从高到低；分数相同时保持稠密检索的顺序，与
+        scripts/simulate_rerank.py 相同）。返回 (hits, {位置: 段落记录})：重排部分用重排器的分数；后面的部分是
+        稠密检索的结果，分数整体下移，使分数仍然从上到下递减。
+        """
+        start = time.perf_counter()
+        top, rest = hits[: self.rerank_depth], hits[self.rerank_depth :]
+        # Read in file order (fewer jumps in the corpus file).   按文件顺序读（在语料文件里少跳来跳去）。
+        records = {pos: self.corpus.get(pos) for pos in sorted(pos for pos, _ in top)}
+        for pos, doc in records.items():
+            if doc["id"] != self.dense.passage_ids[pos]:
+                raise ValueError(f"corpus line {pos} has id {doc['id']}, expected {self.dense.passage_ids[pos]}")
+        scores = self.reranker.score(query, [passage_text(records[pos]) for pos, _ in top])
+        order = sorted(range(len(top)), key=lambda i: -scores[i])
+        reranked = [(top[i][0], float(scores[i])) for i in order]
+        if rest:
+            shift = min(s for _, s in reranked) - 1.0 - rest[0][1]
+            reranked += [(pos, score + shift) for pos, score in rest]
+        self.last_info = {
+            "_dense_rank": {self.dense.passage_ids[pos]: r for r, (pos, _) in enumerate(hits, start=1)},
+            "rerank_seconds": round(time.perf_counter() - start, 3),
+        }
+        return reranked, records
