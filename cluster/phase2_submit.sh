@@ -3,10 +3,11 @@
 # Phase 2：把各个 ReAct 配置作为单独的作业提交（vLLM、2 块 GPU、每个 csedu-large 60G）。
 #
 # Run from the repo root on the login node / 在登录节点的仓库根目录运行：
-#     bash cluster/phase2_submit.sh smoke   # 3 dev questions per configuration, to check that everything runs
-#                                           # 每个配置 3 道 dev 题，检查能否跑通
-#     bash cluster/phase2_submit.sh dev     # 200 dev questions (validation set), baseline + 3 configurations
-#                                           # 200 道 dev 题（验证集），基线 + 3 个配置
+#     bash cluster/phase2_submit.sh smoke   # first 3 dev questions per configuration, to check that everything runs
+#                                           # 每个配置跑 dev 的前 3 题，检查能否跑通
+#     bash cluster/phase2_submit.sh dev     # 400 dev questions (random from the validation set, fixed seed),
+#                                           # baseline + configurations: for comparing and choosing configurations
+#                                           # 400 道 dev 题（从验证集随机抽，固定种子），基线 + 各配置：用来比较和选配置
 #     bash cluster/phase2_submit.sh test    # 1258 test questions, 3 configurations (the baseline is the Phase 1
 #                                           # vLLM run, results/generation/react_qwen7b_fp16_vllm.jsonl)
 #                                           # 1258 道测试题，3 个配置（基线就是 Phase 1 的 vLLM 运行）
@@ -34,9 +35,9 @@ MEM="${MEM:-60G}"
 
 SPLIT="${1:-}"
 case "$SPLIT" in
-    smoke) DATA=(--queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt --limit 3)
+    smoke) DATA=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt --limit 3)
            TIME=01:00:00; CONFIGS=(baseline memory memory_skip memory_skip_redirect) ;;
-    dev)   DATA=(--queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt)
+    dev)   DATA=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
            TIME=04:00:00; CONFIGS=(baseline memory memory_skip memory_skip_redirect) ;;
     test)  DATA=()
            TIME=24:00:00; CONFIGS=(memory memory_skip memory_skip_redirect) ;;

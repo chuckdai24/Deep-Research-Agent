@@ -59,7 +59,7 @@ def main():
         "--qrels",
         nargs="+",
         default=[str(config.QRELS_PATH), str(config.DEV_QRELS_PATH)],
-        help="qrels files (default: test + dev200) / qrels 文件（默认：测试集 + dev200）",
+        help="qrels files (default: test + dev400) / qrels 文件（默认：测试集 + dev400）",
     )
     parser.add_argument("--output", default=str(DEFAULT_OUTPUT), help=f"output file (default {DEFAULT_OUTPUT})")
     args = parser.parse_args()

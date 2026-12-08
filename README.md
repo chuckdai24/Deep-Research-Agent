@@ -225,7 +225,7 @@ Every script supports `-h`. Defaults are in `src/dra/config.py`; every run write
 ├── scripts/01–05            One entry point per pipeline step
 ├── scripts/compare_runs.py  Per-question comparison of two ReAct results files
 ├── scripts/make_dev_subset.py  Draws the dev subset below
-├── dev/                     Dev subset: 200 Wiki2 validation questions and their qrels
+├── dev/                     Dev subset: 400 Wiki2 validation questions and their qrels
 ├── cluster/                 csedu environment, setup and SLURM job scripts
 ├── tests/                   Unit tests (no corpus, index or GPU needed)
 ├── external/total-recall-qa Official repository (git submodule, not modified)
@@ -479,7 +479,7 @@ python scripts/05_generate_answers.py --method react   # ReAct，运行中检索
 ├── scripts/01–05            每个流程步骤一个入口脚本
 ├── scripts/compare_runs.py  逐题比较两个 ReAct 结果文件
 ├── scripts/make_dev_subset.py  抽取下面的 dev 子集
-├── dev/                     dev 子集：200 道 Wiki2 验证集题目及其 qrels
+├── dev/                     dev 子集：400 道 Wiki2 验证集题目及其 qrels
 ├── cluster/                 csedu 环境、安装与 SLURM 作业脚本
 ├── tests/                   单元测试（不需要语料、索引或 GPU）
 ├── external/total-recall-qa 官方仓库（git submodule，不修改）

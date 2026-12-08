@@ -48,7 +48,7 @@ ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）
     --save_prompts           also write each question's last prompt (field final_prompt)
                              同时写出每题最后一次的 prompt（字段 final_prompt）
     Dev subset (200 validation questions, scripts/make_dev_subset.py) / dev 子集（200 道验证集题目）：
-    --queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt
+    --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt
 
 Backend (--backend) / 后端（--backend）：
     hf     HuggingFace transformers (llm.py), one question at a time; used for all Phase 1 results.

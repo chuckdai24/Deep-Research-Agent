@@ -1,0 +1,400 @@
+{"id": "quest_4_p105", "question": "How many animals that can only be found in Oman have the taxon rank of species?", "answer": 9, "src": "quest_train"}
+{"id": "quest_8_p50", "question": "How many novels about legendary creatures that are also paranormal romance (but not contemporary fantasy) were authored by Christine Feehan?", "answer": 11, "src": "quest_train"}
+{"id": "quest_8_p136", "question": "Among novels about legendary creatures that are also paranormal romance (but not contemporary fantasy), how many have the genre vampire fiction?", "answer": 14, "src": "quest_train"}
+{"id": "quest_10_p495", "question": "How many novels by Ernst Jünger have Germany as their country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_13_p105", "question": "How many robin birds have the taxon rank of species?", "answer": 10, "src": "quest_train"}
+{"id": "quest_19_p364", "question": "How many films based on works by Alexander Ostrovsky were originally in the Russian language?", "answer": 8, "src": "quest_train"}
+{"id": "quest_23_p105", "question": "How many endemic flora taxa of Washington (state) in the United States, excluding those from British Columbia, have the taxon rank of species?", "answer": 19, "src": "quest_train"}
+{"id": "quest_25_p136", "question": "Among films that are either Dutch war films, Swiss war films, or war films released in 1945, how many have the genre “war film”?", "answer": 14, "src": "quest_train"}
+{"id": "quest_27_p577", "question": "Among films that are historical epics and deal with social issues, but are not about families, what is the latest release year?", "answer": 2018, "src": "quest_train"}
+{"id": "quest_29_p7937", "question": "How many fiction books from the 2000s set in Ontario have the form of creative work \"novel\"?", "answer": 3, "src": "quest_train"}
+{"id": "quest_45_p407", "question": "How many books written by Dave Eggers are in English?", "answer": 8, "src": "quest_train"}
+{"id": "quest_67_p2047", "question": "What is the average duration in minutes of dance and coming of age comedy films shot in Ontario?", "answer": 91.5, "src": "quest_train"}
+{"id": "quest_69_p577", "question": "What is the average release year of supernatural thriller films shot in Andhra Pradesh?", "answer": 2014, "src": "quest_train"}
+{"id": "quest_71_p364", "question": "How many films set in 1853 or 1857 have English as their original language?", "answer": 10, "src": "quest_train"}
+{"id": "quest_73_p364", "question": "How many 2010s American neo-noir crime drama films have English as their original language?", "answer": 10, "src": "quest_train"}
+{"id": "quest_91_p105", "question": "How many taxa that are prehistoric reptiles of North America and birds of Panama described in 1865 have the taxon rank of species?", "answer": 19, "src": "quest_train"}
+{"id": "quest_93_p495", "question": "How many science fiction novels that are set in Europe but not based on actual events have the United States as their country of origin?", "answer": 13, "src": "quest_train"}
+{"id": "quest_94_p7937", "question": "How many spy novels about North America and the military are novels (by form of creative work)?", "answer": 12, "src": "quest_train"}
+{"id": "quest_96_p50", "question": "Among German novels from 2005, or German novels adapted into plays, or novels by Daniel Kehlmann, how many have Daniel Kehlmann as their author?", "answer": 5, "src": "quest_train"}
+{"id": "quest_96_p407", "question": "How many novels that are German novels from 2005, or novels adapted into plays, or novels by Daniel Kehlmann have German as their language of work or name?", "answer": 10, "src": "quest_train"}
+{"id": "quest_97_p105", "question": "How many beetle taxa found in North Africa but not found in Europe have the taxon rank of species?", "answer": 16, "src": "quest_train"}
+{"id": "quest_101_p364", "question": "How many horror films from Serbia have Serbian as an original language of the film?", "answer": 6, "src": "quest_train"}
+{"id": "quest_101_p136", "question": "How many films from Serbia are horror films (i.e., have the genre “horror film”)?", "answer": 7, "src": "quest_train"}
+{"id": "quest_101_p495", "question": "How many horror films from Serbia have Serbia listed as a country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_106_p577", "question": "What is the average release year of films set in Niš?", "answer": 2003.5, "src": "quest_train"}
+{"id": "quest_107_p50", "question": "How many novels set in Bahia or Brazilian crime novels were written by Jorge Amado?", "answer": 10, "src": "quest_train"}
+{"id": "quest_109_p7937", "question": "How many literary works that are either novels by Ann Radcliffe or novels from the year 1789 have the form of creative work “novel”?", "answer": 8, "src": "quest_train"}
+{"id": "quest_109_p50", "question": "Among literary works that are either Ann Radcliffe novels or novels from 1789, how many have Ann Radcliffe as the author?", "answer": 6, "src": "quest_train"}
+{"id": "quest_110_p105", "question": "How many taxa that are part of the fauna of the Caribbean and also part of the fauna of East Asia have the taxon rank of species?", "answer": 4, "src": "quest_train"}
+{"id": "quest_114_p105", "question": "How many taxa in the flora of Pakistan that are also in the flora of India and the flora of Southeast Asia have the taxon rank of species?", "answer": 10, "src": "quest_train"}
+{"id": "quest_116_p7937", "question": "How many books about New Brunswick are novels (by form of creative work)?", "answer": 3, "src": "quest_train"}
+{"id": "quest_116_p407", "question": "How many books about New Brunswick are written in English?", "answer": 3, "src": "quest_train"}
+{"id": "quest_121_p577", "question": "What is the earliest release year (publication date) among Danish black-and-white films based on speculative fiction books?", "answer": 1910, "src": "quest_train"}
+{"id": "quest_133_p2047", "question": "What is the maximum duration in minutes among Holocaust legal films that are about revenge?", "answer": 121, "src": "quest_train"}
+{"id": "quest_134_p171", "question": "How many taxa that are plum cultigens, food plant cultivars, or maize varieties have Brassica oleracea as their parent taxon?", "answer": 4, "src": "quest_train"}
+{"id": "quest_138_p105", "question": "How many plants from Great Britain and America have the taxon rank of species?", "answer": 4, "src": "quest_train"}
+{"id": "quest_140_p105", "question": "How many taxa that are Pliocene reptiles of North America, part of the fauna of Svalbard, or birds of Greenland have the taxon rank of species?", "answer": 13, "src": "quest_train"}
+{"id": "quest_143_p495", "question": "How many Stephen King novels from 1996 have the United States as their country of origin?", "answer": 3, "src": "quest_train"}
+{"id": "quest_164_p577", "question": "What is the average publication year of speculative fiction novels in Spanish from the 2000s?", "answer": 2006.73, "src": "quest_train"}
+{"id": "quest_170_p105", "question": "How many marsupial taxa of Oceania that are also fauna of New South Wales, excluding mammals of South Australia, have the taxon rank of species?", "answer": 20, "src": "quest_train"}
+{"id": "quest_174_p105", "question": "How many flora taxa from the Neotropical realm that also occur in the Northeastern United States but not in Canada have the taxon rank of species?", "answer": 17, "src": "quest_train"}
+{"id": "quest_184_p495", "question": "How many Nigerian romantic drama films, excluding drama films from the 2010s, list Nigeria as a country of origin?", "answer": 12, "src": "quest_train"}
+{"id": "quest_187_p9714", "question": "How many bird taxa that occur in Chile, also occur in Peru, and are part of the fauna of the Guianas have Brazil included in their taxon range?", "answer": 3, "src": "quest_train"}
+{"id": "quest_190_p7937", "question": "How many literary works that are part of a children’s book series have “novella” as their form of creative work?", "answer": 3, "src": "quest_train"}
+{"id": "quest_201_p364", "question": "How many Israeli sequel films or films based on autobiographical novels have English as their original language?", "answer": 6, "src": "quest_train"}
+{"id": "quest_205_p364", "question": "How many films about ageing that are Hispanic and Latino American films have English as an original language of the film or TV show?", "answer": 4, "src": "quest_train"}
+{"id": "quest_206_p171", "question": "Among the taxa related to Psephotellus, Platycercini, or Broad-tailed parrots, how many have Platycercus as their parent taxon?", "answer": 4, "src": "quest_train"}
+{"id": "quest_209_p495", "question": "How many Malayalam thriller drama films that were remade in other languages have India as their country of origin?", "answer": 11, "src": "quest_train"}
+{"id": "quest_211_p136", "question": "How many lost films from 1910 that are set in New York state, US, have the genre comedy drama?", "answer": 3, "src": "quest_train"}
+{"id": "quest_214_p577", "question": "For fiction books that had their debut (first publication) in 1980, what is the earliest publication year among them?", "answer": 1980, "src": "quest_train"}
+{"id": "quest_216_p364", "question": "How many North American films that are 1970s biographical films but not 1970s drama films have English as their original language?", "answer": 15, "src": "quest_train"}
+{"id": "quest_222_p141", "question": "How many mammals of South Australia that are extinct animals and vertebrates of Western Australia have the IUCN conservation status “extinct species”?", "answer": 4, "src": "quest_train"}
+{"id": "quest_222_p105", "question": "How many mammals of South Australia that are extinct animals and also vertebrates of Western Australia have the taxon rank of species?", "answer": 9, "src": "quest_train"}
+{"id": "quest_225_p364", "question": "How many Dutch crime comedy or romantic comedy films have Dutch as their original language?", "answer": 13, "src": "quest_train"}
+{"id": "quest_227_p577", "question": "What is the average publication year of non-fiction written works published by Bloomsbury Publishing in 2001?", "answer": 2001, "src": "quest_train"}
+{"id": "quest_228_p364", "question": "How many films based on works by Stephen King, but not American horror films, were originally in English?", "answer": 9, "src": "quest_train"}
+{"id": "quest_239_p105", "question": "How many rodent taxa found in Malaysia but not in Indonesia have the taxon rank of species?", "answer": 14, "src": "quest_train"}
+{"id": "quest_240_p105", "question": "How many crocodilian taxa found in South America have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_241_p105", "question": "How many crop taxa associated with Paraguay have the taxon rank of species?", "answer": 4, "src": "quest_train"}
+{"id": "quest_242_p136", "question": "How many 2000s teen romance films that were shot in the United Kingdom have the genre romantic comedy?", "answer": 4, "src": "quest_train"}
+{"id": "quest_258_p105", "question": "How many Palearctic fauna that are also Carnivorans of Asia (excluding the fauna of Northeast Asia) have the taxon rank of subspecies?", "answer": 10, "src": "quest_train"}
+{"id": "quest_270_p7937", "question": "How many 1970s science fiction novels set in outer space, but that are not American speculative fiction novels, have “novel” as their form of creative work?", "answer": 10, "src": "quest_train"}
+{"id": "quest_272_p171", "question": "Among Marine crocodylomorph fossil taxa that are not prehistoric animals, how many have Dyrosauridae as their parent taxon?", "answer": 10, "src": "quest_train"}
+{"id": "quest_281_p577", "question": "What is the average publication year of historical novels from Hungary?", "answer": 1901, "src": "quest_train"}
+{"id": "quest_285_p105", "question": "How many taxa that are sea lions of North America have the taxon rank “species”?", "answer": 15, "src": "quest_train"}
+{"id": "quest_287_p9714", "question": "How many bird taxa found in Mexico that are also part of the fauna of the Guianas and the fauna of Nicaragua have South America included in their taxon range?", "answer": 6, "src": "quest_train"}
+{"id": "quest_288_p105", "question": "How many Lepidoptera taxa from Papua New Guinea have the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_289_p105", "question": "How many Bryophyta taxa found in New Zealand, Australia, or Australasia have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_291_p136", "question": "How many films about politicians that are also documentary films about public opinion, excluding documentary films about American politics, have the genre documentary film?", "answer": 16, "src": "quest_train"}
+{"id": "quest_292_p2047", "question": "What is the average duration of American comedy-drama musical films released in 1940?", "answer": 91, "src": "quest_train"}
+{"id": "quest_296_p407", "question": "How many novels by Ernest Raymond or British war novels are written in English?", "answer": 16, "src": "quest_train"}
+{"id": "quest_299_p105", "question": "How many bird taxa from the Middle East and Tibet that are part of the fauna of East Asia have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_305_p577", "question": "What is the average release year of buddy comedy films released in the 1930s?", "answer": 1936.5, "src": "quest_train"}
+{"id": "quest_315_p577", "question": "Among films set in Germany in 1948 but not set in West Germany, what is the earliest year of their publication (release) date?", "answer": 1948, "src": "quest_train"}
+{"id": "quest_326_p50", "question": "How many novels published in 1993 that are either from Australia or are David Malouf novels were authored by David Malouf?", "answer": 6, "src": "quest_train"}
+{"id": "quest_326_p407", "question": "How many 1993 novels from Australia or novels by David Malouf were written in English?", "answer": 15, "src": "quest_train"}
+{"id": "quest_327_p7937", "question": "How many German literary works from the year 2007 have the form of creative work “novel”?", "answer": 4, "src": "quest_train"}
+{"id": "quest_330_p577", "question": "What is the average publication year of literary works that are either novels by Ernst Jünger, German magic realism novels, or German novels first published in 1985?", "answer": 1963.09, "src": "quest_train"}
+{"id": "quest_332_p407", "question": "How many British speculative fiction novels published in 1927 have English as their language of work or name?", "answer": 3, "src": "quest_train"}
+{"id": "quest_341_p495", "question": "Among musical comedy films from Czechia or Czechoslovakia, how many have Czechoslovakia listed as their country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_342_p105", "question": "How many vultures from North or South America have the taxon rank of species?", "answer": 4, "src": "quest_train"}
+{"id": "quest_350_p50", "question": "How many literary works that are 1926 Russian novels or Russian children's books were authored by Arkady Gaidar?", "answer": 5, "src": "quest_train"}
+{"id": "quest_354_p364", "question": "How many action adventure or historical adventure films from Turkey, or historical fantasy films from the 1970s, have Turkish as an original language?", "answer": 8, "src": "quest_train"}
+{"id": "quest_356_p50", "question": "How many novels set in the 1810s, excluding novels about the military, were authored by Georgette Heyer?", "answer": 6, "src": "quest_train"}
+{"id": "quest_356_p407", "question": "How many novels set in the 1810s, excluding novels about the military, are written in English?", "answer": 11, "src": "quest_train"}
+{"id": "quest_359_p105", "question": "How many plant taxa found in Quintana Roo, the Netherlands Antilles, or the Southwest Caribbean have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_365_p495", "question": "How many films that are Mexican silent films, films about the Dreyfus affair, or 1890s drama films have Mexico as their country of origin?", "answer": 7, "src": "quest_train"}
+{"id": "quest_378_p105", "question": "How many tree taxa found in Îles des Saintes, Quintana Roo, or Martinique have the taxon rank of species?", "answer": 17, "src": "quest_train"}
+{"id": "quest_381_p105", "question": "How many tree taxa in Guadeloupe in the Windward Islands have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_383_p840", "question": "How many films that are not about spies have “Lebanon” listed as a narrative location (i.e., are set in Lebanon)?", "answer": 5, "src": "quest_train"}
+{"id": "quest_384_p921", "question": "How many documentary films about science that are also 1940s documentary films, excluding black-and-white documentary films, have World War II as their main subject?", "answer": 5, "src": "quest_train"}
+{"id": "quest_386_p577", "question": "Among French novels from 2019, what is the latest publication year?", "answer": 2019, "src": "quest_train"}
+{"id": "quest_390_p3063", "question": "What is the total gestation period of aquatic animal taxa from South America that are found in Victoria (Australia)?", "answer": 112, "src": "quest_train"}
+{"id": "quest_390_p141", "question": "How many aquatic animal taxa from South America that are found in Victoria (Australia) have the IUCN conservation status of Least Concern?", "answer": 3, "src": "quest_train"}
+{"id": "quest_391_p50", "question": "How many literary works (books) have Tahir Shah listed as their author?", "answer": 10, "src": "quest_train"}
+{"id": "quest_395_p364", "question": "How many films that are Czech coming-of-age comedy films or films based on Henry IV (play) or 1966 comedy-drama films have English as an original language of the film or TV show?", "answer": 7, "src": "quest_train"}
+{"id": "quest_395_p495", "question": "How many films that are either Czech coming-of-age comedy films, or films based on *Henry IV (play)*, or 1966 comedy-drama films have the United Kingdom as their country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_396_p495", "question": "How many novels about adultery that are set in New England have the United States as their country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_397_p105", "question": "How many parasitic plant taxa found in Utah have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_398_p364", "question": "How many films shot in Santa Monica, California have English as an original language of the film or TV show?", "answer": 5, "src": "quest_train"}
+{"id": "quest_398_p495", "question": "How many films shot in Santa Monica, California have the United States as their country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_401_p407", "question": "How many demon novels that are not based on a television series are written in English?", "answer": 13, "src": "quest_train"}
+{"id": "quest_403_p364", "question": "How many teen horror films from the 1980s that are not about serial killers were originally in English?", "answer": 15, "src": "quest_train"}
+{"id": "quest_403_p495", "question": "How many teen horror films from the 1980s that are not about serial killers have the United States as their country of origin?", "answer": 13, "src": "quest_train"}
+{"id": "quest_408_p571", "question": "What is the average inception year of Russian novels from 1994 that are literary trilogies?", "answer": 1993, "src": "quest_train"}
+{"id": "quest_408_p577", "question": "For Russian novels published in 1994 that are literary trilogies, what is the latest publication year?", "answer": 1994, "src": "quest_train"}
+{"id": "quest_410_p105", "question": "How many highly drought-tolerant flowering plants, endemic flora of Australia, or Poales plants have the taxon rank of family?", "answer": 16, "src": "quest_train"}
+{"id": "quest_411_p105", "question": "How many orchid taxa found in Honduras, Suriname, or Guyana have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_416_p171", "question": "How many endemic flora taxa of Western New Guinea have Nepenthes as their parent taxon?", "answer": 5, "src": "quest_train"}
+{"id": "quest_435_p2047", "question": "Among World War II prisoner of war films that won a European Film Award, what is the maximum duration in minutes?", "answer": 116, "src": "quest_train"}
+{"id": "quest_438_p105", "question": "How many reptiles in Taiwan that are not found in China have the taxon rank of species?", "answer": 19, "src": "quest_train"}
+{"id": "quest_440_p105", "question": "How many marine fauna taxa found in Asia and Western Australia have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_441_p105", "question": "How many taxa that are either part of the Flora of Jiangsu or are Orchids of Guizhou have the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_446_p105", "question": "How many taxa that are flowers of Singapore or plants from Brunei have the taxon rank of species?", "answer": 13, "src": "quest_train"}
+{"id": "quest_447_p105", "question": "How many taxa in the marine fauna of Antarctica, or in the fauna of South Georgia and the South Sandwich Islands, have the taxon rank of species?", "answer": 14, "src": "quest_train"}
+{"id": "quest_449_p105", "question": "How many endemic fauna taxa from Saint Lucia have the taxon rank of species?", "answer": 7, "src": "quest_train"}
+{"id": "quest_457_p136", "question": "How many American novels about New Mexico from the 1980s have the genre crime literature?", "answer": 6, "src": "quest_train"}
+{"id": "quest_457_p407", "question": "How many American novels about New Mexico from the 1980s are written in English (language of work or name = English)?", "answer": 7, "src": "quest_train"}
+{"id": "quest_467_p105", "question": "How many mammals that occur in Paraguay but do not occur in Argentina have the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_473_p105", "question": "How many taxa that are fauna of Europe and are insects of Southeast Asia have the taxon rank species?", "answer": 14, "src": "quest_train"}
+{"id": "quest_476_p364", "question": "How many Belgian mystery films or films based on works by Frank Wedekind have German as their original language?", "answer": 5, "src": "quest_train"}
+{"id": "quest_479_p407", "question": "How many science fiction novels for children about the United Kingdom are written in English?", "answer": 6, "src": "quest_train"}
+{"id": "quest_480_p105", "question": "How many tree taxa of Western Canada that are not of the Northwestern United States have the taxon rank of species?", "answer": 17, "src": "quest_train"}
+{"id": "quest_481_p364", "question": "How many historical films from the 1940s that are Czech war films have Czech as their original language?", "answer": 4, "src": "quest_train"}
+{"id": "quest_494_p105", "question": "How many Bryophyta taxa found in Australia, Australasia, or New Zealand have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_500_p7937", "question": "How many 1974 American literary works about society have the form of creative work \"novel\"?", "answer": 6, "src": "quest_train"}
+{"id": "quest_500_p407", "question": "How many 1974 American novels about society have English as their language of work or name?", "answer": 6, "src": "quest_train"}
+{"id": "quest_501_p105", "question": "How many plant taxa that are found in both Southwestern Europe and Germany, but not found in Italy, have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_503_p495", "question": "How many 1960s romance films that are also 1960s musical films, excluding 1960s musical comedy films, have the United States as their country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_508_p50", "question": "How many novels that are set in the Reformation, or are from 1799, or are by Charles Brockden Brown have Charles Brockden Brown as their author?", "answer": 5, "src": "quest_train"}
+{"id": "quest_513_p407", "question": "Among history books about war and families, how many have English as their language of work or name?", "answer": 4, "src": "quest_train"}
+{"id": "quest_521_p577", "question": "Among literary works published by Ace Books in 1981, what is the earliest publication year?", "answer": 1981, "src": "quest_train"}
+{"id": "quest_524_p364", "question": "How many 1990s coming-of-age comedy films that are not American have English as their original language?", "answer": 8, "src": "quest_train"}
+{"id": "quest_530_p105", "question": "How many birds of Southeast Asia described in 1841 were at the taxon rank of species?", "answer": 7, "src": "quest_train"}
+{"id": "quest_547_p105", "question": "How many angiosperm taxa of Manchuria have the taxon rank of genus?", "answer": 3, "src": "quest_train"}
+{"id": "quest_556_p105", "question": "How many reptiles that occur in Malaysia and also occur in Cambodia, but do not occur in India, have the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_557_p407", "question": "How many Welsh novels first published in the 1980s were written in English?", "answer": 5, "src": "quest_train"}
+{"id": "quest_577_p50", "question": "Among novels that are by Farley Mowat or that are debut novels from 1952, how many have Farley Mowat as their author?", "answer": 4, "src": "quest_train"}
+{"id": "quest_586_p364", "question": "How many British science fiction comedy-drama films, Canadian science fiction drama films, or 2000s science fiction comedy-drama films were originally in English?", "answer": 11, "src": "quest_train"}
+{"id": "quest_586_p136", "question": "How many films that are British science fiction comedy-drama films, Canadian science fiction drama films, or 2000s science fiction comedy-drama films have “science fiction film” as a genre?", "answer": 9, "src": "quest_train"}
+{"id": "quest_591_p50", "question": "How many novels that are either written by William Gaddis or published by Poseidon Press have William Gaddis as their author?", "answer": 5, "src": "quest_train"}
+{"id": "quest_593_p105", "question": "How many endemic bird taxa of Vietnam have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_594_p105", "question": "How many taxa that are monotypic Cucurbitaceae genera, or monotypic Cucurbitales, or originating from Canada have the taxon rank of genus?", "answer": 11, "src": "quest_train"}
+{"id": "quest_595_p495", "question": "How many romance films from New Zealand have New Zealand as their country of origin?", "answer": 5, "src": "quest_train"}
+{"id": "quest_601_p407", "question": "How many books from Cuba have Spanish as their language of work or name?", "answer": 9, "src": "quest_train"}
+{"id": "quest_604_p136", "question": "How many 20th-century films set in Uttar Pradesh and the British Empire are in the genre of drama film?", "answer": 5, "src": "quest_train"}
+{"id": "quest_607_p105", "question": "How many Croatian endemic flora taxa have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_608_p105", "question": "How many fossil taxa from the early Ordovician period have the taxon rank genus?", "answer": 5, "src": "quest_train"}
+{"id": "quest_612_p136", "question": "How many Italian crime films set in the 1970s are in the genre of drama film?", "answer": 2, "src": "quest_train"}
+{"id": "quest_612_p495", "question": "How many crime films set in the 1970s have Italy as a country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_620_p105", "question": "How many orchid taxa found in Suriname or Panama have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_630_p407", "question": "How many literary works that are either debut novels first published in 1948 or literary works by Ruth Park have English as their language of work?", "answer": 7, "src": "quest_train"}
+{"id": "quest_640_p105", "question": "How many fossil taxa that are South American Oligocene animals, or storklike birds, or members of Cathartidae have the taxon rank genus?", "answer": 10, "src": "quest_train"}
+{"id": "quest_644_p105", "question": "How many Eastern Canadian plants that are also found in the UK have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_646_p105", "question": "How many plants from either East Timor or Brunei have the taxon rank of species?", "answer": 14, "src": "quest_train"}
+{"id": "quest_648_p577", "question": "What is the earliest publication year among novels by Sarah Weeks?", "answer": 2004, "src": "quest_train"}
+{"id": "quest_651_p50", "question": "How many non-erotic horror novels about sexuality were authored by Stephen King?", "answer": 5, "src": "quest_train"}
+{"id": "quest_651_p495", "question": "How many non-erotic horror novels about sexuality have the United States as their country of origin?", "answer": 12, "src": "quest_train"}
+{"id": "quest_655_p2142", "question": "How many American action films about security and surveillance that also involve bullying have box office takings reported?", "answer": 2, "src": "quest_train"}
+{"id": "quest_658_p105", "question": "How many animals from Brunei that are also found in Melanesia have the taxon rank of species?", "answer": 7, "src": "quest_train"}
+{"id": "quest_670_p7937", "question": "How many children's alternate historical novels about totalitarianism have the form of creative work \"novel\"?", "answer": 4, "src": "quest_train"}
+{"id": "quest_672_p577", "question": "What is the latest publication year among novels written by Val McDermid?", "answer": 2016, "src": "quest_train"}
+{"id": "quest_675_p171", "question": "How many taxa that are dinosaurs of North America and also wading birds, excluding fauna of the Caribbean, have Calidris as their parent taxon?", "answer": 5, "src": "quest_train"}
+{"id": "quest_680_p105", "question": "How many taxa in the flora of French Guiana but not Brazil are ranked as species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_686_p2047", "question": "What is the maximum duration of avant-garde and experimental silent films from 1910?", "answer": 197, "src": "quest_train"}
+{"id": "quest_686_p577", "question": "What is the average publication year of avant-garde and experimental silent films released in or after 1910?", "answer": 1915.5, "src": "quest_train"}
+{"id": "quest_694_p364", "question": "How many films based on works written by Sheridan Le Fanu were originally created in English (original language of film or TV show)?", "answer": 9, "src": "quest_train"}
+{"id": "quest_694_p495", "question": "How many films based on works written by Sheridan Le Fanu have the United Kingdom as their country of origin?", "answer": 6, "src": "quest_train"}
+{"id": "quest_696_p105", "question": "How many fish taxa that are found in common in the Western American coast, Colombia, and the Gulf of California have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_699_p50", "question": "Among literary works that are either novels published in 1831 or novels by Benjamin Disraeli, how many have Benjamin Disraeli listed as the author?", "answer": 11, "src": "quest_train"}
+{"id": "quest_700_p577", "question": "What is the earliest publication year among military books about marriage?", "answer": 1938, "src": "quest_train"}
+{"id": "quest_705_p577", "question": "What is the latest publication year among 1960s non-fiction books about the Holocaust?", "answer": 1967, "src": "quest_train"}
+{"id": "quest_708_p105", "question": "Among taxa that are part of the flora of Western Canada and are trees of the United States, but are not trees of the Northwestern United States, how many have the taxon rank of species?", "answer": 20, "src": "quest_train"}
+{"id": "quest_716_p105", "question": "How many ferns found in Asia and the Southwestern Pacific have the taxon rank of species?", "answer": 4, "src": "quest_train"}
+{"id": "quest_719_p105", "question": "How many animals from South India that aren't birds have the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_721_p105", "question": "How many moth taxa found in Mauritius that are not found in Asia have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_725_p577", "question": "What is the average publication year of novels set in Vietnam but not about disasters?", "answer": 1993.4, "src": "quest_train"}
+{"id": "quest_726_p364", "question": "How many kidnapping films in the UK have English as their original language of the film or TV show?", "answer": 5, "src": "quest_train"}
+{"id": "quest_726_p136", "question": "How many kidnapping films in the United Kingdom have the genre crime film?", "answer": 4, "src": "quest_train"}
+{"id": "quest_732_p105", "question": "How many taxa that are part of the flora of the Maldives, the flora of the Coral Sea Islands Territory, or crops originating from Pakistan have the taxon rank of species?", "answer": 19, "src": "quest_train"}
+{"id": "quest_735_p2047", "question": "How many British war television films based on actual events that were shot in the Republic of Ireland have a recorded duration?", "answer": 2, "src": "quest_train"}
+{"id": "quest_736_p105", "question": "How many extinct animals from the Quaternary period or extinct birds from Europe have the taxon rank of genus?", "answer": 8, "src": "quest_train"}
+{"id": "quest_738_p105", "question": "How many taxa in the trees of Quintana Roo, the trees of Martinique, or the flora of the Southwest Caribbean have the taxon rank of species?", "answer": 13, "src": "quest_train"}
+{"id": "quest_743_p407", "question": "How many novels by Jean Giono or French novels published in 1951 have French as the language of the work?", "answer": 14, "src": "quest_train"}
+{"id": "quest_747_p364", "question": "How many films that are adaptations of Anton Chekhov's play \"Uncle Vanya\" were originally in the English language?", "answer": 5, "src": "quest_train"}
+{"id": "quest_748_p105", "question": "How many Miocene animal fossil taxa from Europe that are also odd-toed ungulates have the taxon rank genus?", "answer": 13, "src": "quest_train"}
+{"id": "quest_761_p136", "question": "How many films based on Knut Hamsun's works are drama films?", "answer": 10, "src": "quest_train"}
+{"id": "quest_765_p162", "question": "How many 1931 short films about children were produced by Hal Roach?", "answer": 7, "src": "quest_train"}
+{"id": "quest_766_p105", "question": "How many invertebrate taxa found in Malaysia, Vietnam, and Northeast Asia have the taxon rank species?", "answer": 9, "src": "quest_train"}
+{"id": "quest_769_p2047", "question": "What is the total duration in minutes of all 1980s police buddy thriller comedy films?", "answer": 832, "src": "quest_train"}
+{"id": "quest_773_p105", "question": "How many taxa that are flora or plants of the Northern Mariana Islands have the taxon rank species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_778_p2047", "question": "What is the minimum duration, in minutes, among drama films from the 2020s that were shot in Cleveland?", "answer": 126, "src": "quest_train"}
+{"id": "quest_783_p364", "question": "How many 1990s independent American teen films that are not about coming-of-age were originally created in English?", "answer": 14, "src": "quest_train"}
+{"id": "quest_783_p136", "question": "How many 1990s independent American teen films that are not about coming-of-age have “teen film” listed as a genre?", "answer": 13, "src": "quest_train"}
+{"id": "quest_784_p577", "question": "What is the average publication year of books about California that are published by Hachette Book Group but are not about Los Angeles?", "answer": 2015, "src": "quest_train"}
+{"id": "quest_788_p105", "question": "How many fossil taxa that are mammals of Europe and also prehistoric animals of Africa, excluding Neogene animals of Africa, have the taxon rank of species?", "answer": 10, "src": "quest_train"}
+{"id": "quest_789_p105", "question": "How many fossil taxa that are part of the Horseshoe Canyon fauna have the taxon rank genus?", "answer": 10, "src": "quest_train"}
+{"id": "quest_791_p105", "question": "How many Pleistocene animals from Oceania are fossil taxa with the taxon rank of genus?", "answer": 11, "src": "quest_train"}
+{"id": "quest_810_p105", "question": "How many endangered amphibian taxa of North America have the taxon rank of species?", "answer": 10, "src": "quest_train"}
+{"id": "quest_816_p2047", "question": "What is the minimum duration in minutes among 1980s comedy films set in Florence?", "answer": 91, "src": "quest_train"}
+{"id": "quest_820_p105", "question": "How many taxa that are either insects of Indonesia or arthropods of Vietnam have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_830_p105", "question": "How many bird taxa found in the Sierra Madre Oriental but not found in the Sierra Madre Occidental are at the taxon rank of species?", "answer": 18, "src": "quest_train"}
+{"id": "quest_831_p7937", "question": "How many literary works set in the year 1770 that are about anything except war have the form of creative work classified as a novel?", "answer": 9, "src": "quest_train"}
+{"id": "quest_833_p105", "question": "How many taxa that are part of the flora of Morelos or of Tlaxcala have the taxon rank species?", "answer": 13, "src": "quest_train"}
+{"id": "quest_841_p577", "question": "What is the average publication year of political books that are critical of Christianity and are based on actual events?", "answer": 1886.75, "src": "quest_train"}
+{"id": "quest_842_p495", "question": "How many novels that take place in Vietnam but are not about the military have the United States as their country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_846_p495", "question": "How many novels set in Europe that are also American science fiction novels (excluding historical novels) have the United States as their country of origin?", "answer": 12, "src": "quest_train"}
+{"id": "quest_847_p577", "question": "What is the latest release year (publication date) among films that are German spy comedies, American spy comedy-dramas, or 2000s mystery comedy-drama films?", "answer": 2004, "src": "quest_train"}
+{"id": "quest_850_p171", "question": "Among taxa that are Ordovician invertebrates, Cambrian sponges, or Silurian echinoderms, how many have Brassicales as their parent taxon?", "answer": 10, "src": "quest_train"}
+{"id": "quest_850_p105", "question": "How many taxa that are Ordovician invertebrates, Cambrian sponges, or Silurian echinoderms have the taxon rank of family?", "answer": 14, "src": "quest_train"}
+{"id": "quest_853_p2047", "question": "What is the total duration in minutes of 1990s drama films based on works by Stephen King?", "answer": 564, "src": "quest_train"}
+{"id": "quest_869_p105", "question": "How many tree taxa found in Western Canada and also in Alaska have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_871_p105", "question": "How many flora of Mexico taxa that are monotypic Asparagales genera have the taxon rank genus?", "answer": 10, "src": "quest_train"}
+{"id": "quest_874_p577", "question": "What is the average publication year of documentary short films about education and intellectual disability?", "answer": 1996.5, "src": "quest_train"}
+{"id": "quest_878_p183", "question": "How many bird taxa are endemic to Myanmar (i.e., have Myanmar as their sole location where the taxon lives)?", "answer": 3, "src": "quest_train"}
+{"id": "quest_878_p105", "question": "How many endemic birds of Myanmar have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_879_p407", "question": "How many 1991 speculative fiction novels that are not science fiction were written in English?", "answer": 13, "src": "quest_train"}
+{"id": "quest_880_p407", "question": "Among 2010s novels that are about education but not children's novels, how many have English as their language of work or name?", "answer": 8, "src": "quest_train"}
+{"id": "quest_886_p364", "question": "How many films about criminals in the performing arts that do not involve stalking have English as an original language of the film or TV show?", "answer": 8, "src": "quest_train"}
+{"id": "quest_894_p9714", "question": "Among medicinal plants of South America that are also found in both Venezuela and Suriname, how many have Brazil listed as part of their taxon range?", "answer": 3, "src": "quest_train"}
+{"id": "quest_896_p105", "question": "How many fossil plant taxa from the Early Cretaceous or the Paleocene have the taxon rank of genus?", "answer": 11, "src": "quest_train"}
+{"id": "quest_899_p136", "question": "Among Bulgarian films that are English-language or multilingual or biographical drama films, how many have “drama film” as one of their genres?", "answer": 4, "src": "quest_train"}
+{"id": "quest_899_p495", "question": "Among English-language or multilingual or biographical drama Bulgarian films, how many have Bulgaria listed as their country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_906_p105", "question": "How many taxa in the trees of Îles des Saintes or the flora of Martinique have the taxon rank of species?", "answer": 20, "src": "quest_train"}
+{"id": "quest_910_p105", "question": "How many orchid taxa found in Guyana, Honduras, or Suriname have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_912_p7937", "question": "How many crime books about death that are set in Asia have the form of creative work \"novel\"?", "answer": 3, "src": "quest_train"}
+{"id": "quest_912_p577", "question": "What is the latest publication year among crime books about death that are set in Asia?", "answer": 2006, "src": "quest_train"}
+{"id": "quest_920_p105", "question": "How many taxa in the plant life of Aguascalientes have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_923_p577", "question": "What is the earliest publication year among non-fiction history books from 2019 about genocide?", "answer": 2019, "src": "quest_train"}
+{"id": "quest_930_p105", "question": "How many taxa that are part of the flora of the Democratic Republic of the Congo and are also monotypic Poaceae genera have the taxon rank of genus?", "answer": 3, "src": "quest_train"}
+{"id": "quest_943_p9714", "question": "How many taxa that are part of the flora of Belize, the Nearctic realm flora, and the trees of the Eastern United States have Cuba listed in their taxon range?", "answer": 3, "src": "quest_train"}
+{"id": "quest_944_p105", "question": "How many Asian snake taxa that are part of the fauna of Oceania and are reptiles of the Philippines have the taxon rank of species?", "answer": 6, "src": "quest_train"}
+{"id": "quest_945_p105", "question": "How many plant taxa that are only found in Ghana have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_950_p9714", "question": "Among plant taxa that are found in Bangladesh, South Africa, and Taiwan, how many have Guangdong listed as part of their taxon range?", "answer": 3, "src": "quest_train"}
+{"id": "quest_961_p50", "question": "How many non-war novels set in the 1810s were authored by Georgette Heyer?", "answer": 6, "src": "quest_train"}
+{"id": "quest_969_p105", "question": "How many carnivorous plant taxa that are from Liberia and the Paleotropical realm have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_970_p364", "question": "How many movies that are either German psychological drama, French psychological horror, or Danish nonlinear narrative genres have English as their original language?", "answer": 7, "src": "quest_train"}
+{"id": "quest_988_p364", "question": "How many Brazilian short documentaries or films shot in Rio Grande do Sul were originally in Portuguese?", "answer": 10, "src": "quest_train"}
+{"id": "quest_988_p495", "question": "How many Brazilian short documentaries or films shot in Rio Grande do Sul have Brazil as their country of origin?", "answer": 10, "src": "quest_train"}
+{"id": "quest_993_p364", "question": "How many 1954 films about murderers have English as their original language?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1001_p171", "question": "How many Vulnerable animal taxa found in both Western Asia and Oceania have Acropora as their parent taxon?", "answer": 5, "src": "quest_train"}
+{"id": "quest_1002_p105", "question": "How many plants found in both Madagascar and Myanmar have the taxon rank of species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_1003_p105", "question": "How many taxa that are part of the flora of western South America and the Southwestern United States and that are also eudicot genera have the taxon rank of genus?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1009_p105", "question": "How many fossil taxa from the Horseshoe Canyon fauna or the Kirtland fauna have the taxon rank of genus?", "answer": 13, "src": "quest_train"}
+{"id": "quest_1013_p495", "question": "Among adventure films that are Dutch, how many have the Netherlands listed as a country of origin?", "answer": 12, "src": "quest_train"}
+{"id": "quest_1019_p7937", "question": "How many German literary works from 2005 have the form of creative work \"novel\"?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1019_p407", "question": "How many novels from 2005 were written in German (i.e., have German as their language of work or name)?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1019_p495", "question": "How many German novels from 2005 have Germany as their country of origin?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1021_p105", "question": "How many drought-tolerant caudex plant taxa have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_1024_p364", "question": "How many Indian non-romantic comedy films shot in Ooty have Tamil as an original language of the film?", "answer": 9, "src": "quest_train"}
+{"id": "quest_1024_p136", "question": "How many Indian non-romantic comedy films shot in Ooty are in the comedy drama genre?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1027_p105", "question": "How many taxa that are birds found in both Canada and Mexico, but are not part of the Fauna of Canada, have the taxon rank of species?", "answer": 19, "src": "quest_train"}
+{"id": "quest_1028_p495", "question": "How many books about Los Angeles, California and American LGBT have the United States as their country of origin?", "answer": 9, "src": "quest_train"}
+{"id": "quest_1033_p105", "question": "How many native bird taxa of the Southeastern United States (excluding birds of the Caribbean) have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1037_p364", "question": "How many Israeli coming-of-age drama films have Hebrew as their original language?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1045_p179", "question": "How many children's books published by Grosset & Dunlap in the 1960s are part of the Nancy Drew Mystery Stories series?", "answer": 6, "src": "quest_train"}
+{"id": "quest_1046_p105", "question": "How many plants (taxa) found in Liberia that are not found in the Ivory Coast have the taxon rank species?", "answer": 8, "src": "quest_train"}
+{"id": "quest_1047_p50", "question": "How many novels were authored by Philip Reeve?", "answer": 11, "src": "quest_train"}
+{"id": "quest_1047_p407", "question": "How many of Philip Reeve's novels are written in English?", "answer": 11, "src": "quest_train"}
+{"id": "quest_1063_p105", "question": "How many algae in Hawaii have the taxon rank of species?", "answer": 5, "src": "quest_train"}
+{"id": "quest_1064_p105", "question": "How many taxa in the flora of Sri Lanka and the Western Indian Ocean have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_1067_p50", "question": "How many literary works that are The Godfather novels, or are about the Sicilian Mafia, or are Italian novellas were authored by Leonardo Sciascia?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1068_p364", "question": "How many films that are either experimental Polish avant-garde films or war films from 1971 were originally created in English?", "answer": 5, "src": "quest_train"}
+{"id": "quest_1075_p407", "question": "How many historical high fantasy novels have English as their language of work or name?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1076_p105", "question": "How many Atlantic auks, puffins, or other birds that were described in the year 1763 have the taxon rank of species?", "answer": 16, "src": "quest_train"}
+{"id": "quest_1078_p7937", "question": "How many literary works by Douglas Cooper have the form of creative work “novel”?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1078_p50", "question": "How many literary works that are novels were written by Douglas Anthony Cooper?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1079_p105", "question": "How many taxa that are birds of islands of the Atlantic Ocean and also vertebrates of Belize have the taxon rank of species?", "answer": 12, "src": "quest_train"}
+{"id": "quest_1082_p407", "question": "How many debut novels from 1957 were written in English?", "answer": 7, "src": "quest_train"}
+{"id": "quest_1085_p136", "question": "How many cyberpunk films released in the 2010s have “adventure film” as one of their genres?", "answer": 2, "src": "quest_train"}
+{"id": "quest_1094_p577", "question": "What is the average publication year of all literary works that are either fantasy novels published in 1960, novels by Michael Ende, or German novels published in 1973?", "answer": 1968.88, "src": "quest_train"}
+{"id": "quest_1104_p105", "question": "How many endemic fauna taxa from Navassa Island are at the species taxon rank?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1110_p105", "question": "How many fossil taxa that are Carboniferous amphibians or Pennsylvanian animals of North America have the taxon rank of genus?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1114_p577", "question": "What is the average publication year of literary works that are American adventure books and published by Hachette Book Group?", "answer": 1994.5, "src": "quest_train"}
+{"id": "quest_1122_p136", "question": "How many films adapted from Chinese romance novels that are not drama films have the genre romantic comedy?", "answer": 8, "src": "quest_train"}
+{"id": "quest_1126_p136", "question": "Among Dutch war drama films or Dutch biographical drama films, or Dutch biographical films about Rembrandt, how many have the genre \"drama film\"?", "answer": 7, "src": "quest_train"}
+{"id": "quest_1126_p495", "question": "How many Dutch war drama or biographical drama films, or biographical films about Rembrandt, have the Netherlands as their country of origin?", "answer": 10, "src": "quest_train"}
+{"id": "quest_1129_p105", "question": "How many prehistoric reptile fossil taxa of South America, excluding Cenozoic bird fossil taxa of South America, have the taxon rank genus?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1131_p9714", "question": "How many hummingbird taxa from the Bolivian Andes and the Americas have South America listed as part of their taxon range?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1131_p141", "question": "How many hummingbird taxa from the Bolivian Andes and the Americas have an IUCN conservation status of Least Concern?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1134_p577", "question": "What is the earliest release year (publication date) among non-American teen comedy-drama films from the 2010s?", "answer": 2010, "src": "quest_train"}
+{"id": "quest_1137_p364", "question": "How many horror war films that are not monster movies have English as an original language of the film or TV show?", "answer": 11, "src": "quest_train"}
+{"id": "quest_1137_p136", "question": "How many horror war films that are not monster movies have “horror film” as one of their genres?", "answer": 10, "src": "quest_train"}
+{"id": "quest_1138_p2047", "question": "How many films from the 2010s that are pregnancy films about alcoholism have a recorded duration?", "answer": 2, "src": "quest_train"}
+{"id": "quest_1139_p105", "question": "How many taxa that are part of the flora of Austria and that also occur in both Bulgaria and the Caucasus have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1141_p105", "question": "How many Oligocene plant fossil taxa or extinct plant fossil taxa of New Zealand have the taxon rank of species?", "answer": 13, "src": "quest_train"}
+{"id": "quest_1144_p105", "question": "How many fossil taxa from South America that are Middle Jurassic reptiles, Jurassic animals, or Middle Jurassic tetrapods have the taxon rank of genus?", "answer": 7, "src": "quest_train"}
+{"id": "quest_1146_p577", "question": "What is the latest release year among Austrian animated films or 2000s adventure thriller films?", "answer": 2022, "src": "quest_train"}
+{"id": "quest_1157_p105", "question": "How many Palearctic flora taxa of Portugal that are Asterales genera have the taxon rank genus?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1161_p495", "question": "How many biographical or historical Dutch drama films have the Netherlands as a country of origin?", "answer": 10, "src": "quest_train"}
+{"id": "quest_1164_p495", "question": "How many English-language Taiwanese, Taiwanese supernatural horror, or Tai chi films have Taiwan as a country of origin?", "answer": 6, "src": "quest_train"}
+{"id": "quest_1168_p105", "question": "How many tree taxa found in Saskatchewan or Subarctic America have the taxon rank of species?", "answer": 17, "src": "quest_train"}
+{"id": "quest_1174_p495", "question": "How many films related to the Battle of the Somme have the United Kingdom as a country of origin?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1176_p577", "question": "What is the average year of the publication date of films about the Haitian Revolution?", "answer": 2013.67, "src": "quest_train"}
+{"id": "quest_1182_p407", "question": "How many literary works that are either Swiss novels adapted into television shows or novels set on uninhabited islands are in English (language of work or name = English)?", "answer": 5, "src": "quest_train"}
+{"id": "quest_1191_p407", "question": "How many Gothic novels set in Europe but not on islands were written in English?", "answer": 10, "src": "quest_train"}
+{"id": "quest_1196_p105", "question": "How many taxa that are trees of Tabasco or Guadeloupe have the taxon rank of species?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1199_p407", "question": "How many books by Georges Simenon that are not part of a series were originally written in French (language of work or name)?", "answer": 16, "src": "quest_train"}
+{"id": "quest_1201_p50", "question": "How many paranormal vampire romance novels that are not contemporary fantasy were authored by Christine Feehan?", "answer": 9, "src": "quest_train"}
+{"id": "quest_1208_p50", "question": "Among novels that are either Canadian novels from 1985 or novels by Robertson Davies, how many have Robertson Davies listed as the author?", "answer": 6, "src": "quest_train"}
+{"id": "quest_1209_p495", "question": "How many films not based on a work by William Shakespeare that are about kings have the United States as a country of origin?", "answer": 9, "src": "quest_train"}
+{"id": "quest_1209_p577", "question": "What is the latest release year among films about kings that are not based on a work by William Shakespeare?", "answer": 2010, "src": "quest_train"}
+{"id": "quest_1213_p7937", "question": "How many Russian literary works from 1925 or novels by Ivan Bunin have the form of creative work classified as a novel?", "answer": 9, "src": "quest_train"}
+{"id": "quest_1214_p105", "question": "How many fossil bird taxa from the Cenozoic of Asia or Africa, or from the Paleogene of Asia, have the taxon rank genus?", "answer": 13, "src": "quest_train"}
+{"id": "quest_1216_p577", "question": "What is the earliest year of publication date among drama television films based on actual events that were released in 1992?", "answer": 1992, "src": "quest_train"}
+{"id": "quest_1217_p105", "question": "How many plant taxa that the Arctic, the United Kingdom, and the Caucasus have in common are species (by taxon rank)?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1224_p171", "question": "How many fossil plesiosaur taxa from Europe that lived during the Late Jurassic have Cryptoclididae as their parent taxon?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1239_p105", "question": "How many taxa in the flora of the Nearctic realm of Papuasia have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1241_p577", "question": "What is the latest publication year of British novels from 1934 that are set during World War I?", "answer": 2004, "src": "quest_train"}
+{"id": "quest_1252_p105", "question": "How many tree taxa of the Cayman Islands have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1257_p2047", "question": "What is the total duration of all films released in 1929 that are set in the Victorian era?", "answer": 159, "src": "quest_train"}
+{"id": "quest_1262_p171", "question": "Among taxa that are Meropidae or birds described in 1793, how many have Merops as their parent taxon?", "answer": 5, "src": "quest_train"}
+{"id": "quest_1264_p495", "question": "How many novels that are set in Tucson, Arizona or written by David Foster Wallace have the United States as their country of origin?", "answer": 7, "src": "quest_train"}
+{"id": "quest_1268_p2047", "question": "What is the maximum duration in minutes among films set in Ankara?", "answer": 129, "src": "quest_train"}
+{"id": "quest_1268_p136", "question": "How many films set in Ankara are in the drama film genre?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1272_p364", "question": "How many films that are either Portuguese science fiction films or 2010s science fiction comedy-drama films have English as an original language of the film or TV show?", "answer": 8, "src": "quest_train"}
+{"id": "quest_1272_p136", "question": "Among films that are either Portuguese science fiction films or 2010s science fiction comedy-drama films, how many have the genre “science fiction film”?", "answer": 10, "src": "quest_train"}
+{"id": "quest_1272_p495", "question": "How many films that are either Portuguese science fiction films or 2010s science fiction comedy-drama films have the United States as a country of origin?", "answer": 7, "src": "quest_train"}
+{"id": "quest_1280_p2047", "question": "How many drama films released in 2015 that are about astronomy and industries have a specified duration?", "answer": 4, "src": "quest_train"}
+{"id": "quest_1282_p136", "question": "How many Cuban novel-based films are drama films?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1289_p105", "question": "How many vulnerable fish taxa found in South Asia and only found in Asia have the taxon rank of species?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1292_p136", "question": "How many films about British sports and not about livestock have \"silent film\" as a genre?", "answer": 15, "src": "quest_train"}
+{"id": "quest_1292_p495", "question": "How many silent films about British sports and not about livestock have the United Kingdom as their country of origin?", "answer": 17, "src": "quest_train"}
+{"id": "quest_1294_p2047", "question": "What is the average duration in minutes of American science fiction comedy films from 1953?", "answer": 56, "src": "quest_train"}
+{"id": "quest_1294_p364", "question": "How many American science fiction comedy films from 1953 have English as their original language?", "answer": 3, "src": "quest_train"}
+{"id": "quest_1298_p50", "question": "How many literary works (novels) were authored by Ion Idriess?", "answer": 6, "src": "quest_train"}
+{"id": "quest_1301_p2047", "question": "What is the maximum duration of psychological horror films from the 2000s that are about murder and widowhood?", "answer": 89, "src": "quest_train"}
+{"id": "quest_1301_p577", "question": "What is the latest release year among 2000s psychological horror films about murder and widowhood?", "answer": 2005, "src": "quest_train"}
+{"id": "quest_1_p577", "question": "What is the average release year of English-language Moroccan movies or English-language Kuwaiti movies?", "answer": 2011, "src": "quest_val"}
+{"id": "quest_8_p105", "question": "How many fossil taxa of South American dolphins from the Cenozoic period have the taxon rank genus?", "answer": 4, "src": "quest_val"}
+{"id": "quest_11_p50", "question": "How many novels by Mary Stewart are there?", "answer": 14, "src": "quest_val"}
+{"id": "quest_25_p407", "question": "How many American mystery novels about the Middle East are written in English?", "answer": 3, "src": "quest_val"}
+{"id": "quest_31_p105", "question": "How many prehistoric birds of North America that are also Cretaceous animals of North America have the taxon rank of genus?", "answer": 3, "src": "quest_val"}
+{"id": "quest_32_p105", "question": "How many taxa that are part of the flora of Southwestern Europe and also part of the flora of Turkey, but not part of the flora of France, have the taxon rank species?", "answer": 15, "src": "quest_val"}
+{"id": "quest_50_p105", "question": "How many endemic birds of Socotra have the taxon rank of species?", "answer": 10, "src": "quest_val"}
+{"id": "quest_53_p577", "question": "Among parody books published in 1992, what is the latest publication year?", "answer": 1992, "src": "quest_val"}
+{"id": "quest_58_p2047", "question": "How many 1989 British horror films have a recorded duration?", "answer": 2, "src": "quest_val"}
+{"id": "quest_62_p2047", "question": "What is the total duration of all chase films set in Germany that were released in the 2010s?", "answer": 251, "src": "quest_val"}
+{"id": "quest_64_p7937", "question": "Among LGBT-related fiction books published in 2021, how many have the form of creative work classified as a novel?", "answer": 10, "src": "quest_val"}
+{"id": "quest_70_p105", "question": "How many bird taxa found in the Sierra Madre Oriental, excluding native birds of the Southwestern United States, have the taxon rank of species?", "answer": 17, "src": "quest_val"}
+{"id": "quest_72_p50", "question": "Among novels that are Australian novels published in 1976 or 1957, or that are by Patrick White, how many of these novels have Patrick White as their author?", "answer": 12, "src": "quest_val"}
+{"id": "quest_72_p407", "question": "How many novels that are 1976 Australian novels or 1957 Australian novels, or that are by Patrick White, are written in English?", "answer": 17, "src": "quest_val"}
+{"id": "quest_73_p7937", "question": "How many literary works that are novels are necrophilia novels?", "answer": 6, "src": "quest_val"}
+{"id": "quest_77_p136", "question": "How many drama films released in 1960 that are based on actual events are biographical films (by genre)?", "answer": 6, "src": "quest_val"}
+{"id": "quest_86_p577", "question": "What is the latest release year (publication date) among films that are speculative fiction and adventure films from the 2010s and thriller films from 2011?", "answer": 2013, "src": "quest_val"}
+{"id": "quest_94_p136", "question": "How many documentary films about elections and democracy that are not about the United States have “documentary film” as a genre?", "answer": 12, "src": "quest_val"}
+{"id": "quest_94_p495", "question": "How many documentary films about elections and democracy that are not about the United States have the United States as a country of origin?", "answer": 4, "src": "quest_val"}
+{"id": "quest_100_p7937", "question": "How many literary works that are either novels by Mikhail Saltykov-Shchedrin, Russian novels first published in 1866, or Russian literary works adapted into plays have “novel” as their form of creative work?", "answer": 10, "src": "quest_val"}
+{"id": "quest_100_p407", "question": "Among novels that are either written by Mikhail Saltykov-Shchedrin, or are Russian novels first published in 1866, or are Russian novels that have been adapted into plays, how many have Russian as the language of the work?", "answer": 11, "src": "quest_val"}
+{"id": "quest_104_p2047", "question": "What is the average duration of American teen comedy drama films from the 1990s that were shot in Texas?", "answer": 96.5, "src": "quest_val"}
+{"id": "quest_105_p105", "question": "How many taxa that are flora of the Southeastern United States and of the North-Central United States, but not of Eastern Canada, have the taxon rank of species?", "answer": 18, "src": "quest_val"}
+{"id": "quest_108_p364", "question": "How many teen fantasy films from the 1980s or 1988 sci-fi films have English as their original language?", "answer": 5, "src": "quest_val"}
+{"id": "quest_108_p495", "question": "How many teen fantasy films from the 1980s or science fiction films from 1988 have the United States as their country of origin?", "answer": 5, "src": "quest_val"}
+{"id": "quest_113_p577", "question": "Among Penguin Books editions that are novels published in 1949, what is the earliest publication year?", "answer": 1948, "src": "quest_val"}
+{"id": "quest_115_p105", "question": "How many vulnerable animals of Peru are at the taxon rank of species?", "answer": 8, "src": "quest_val"}
+{"id": "quest_118_p171", "question": "How many birds of Oceania that are also Passeri, excluding birds of Melanesia, have the parent taxon Rhipidura?", "answer": 4, "src": "quest_val"}
+{"id": "quest_119_p577", "question": "What is the latest publication year among Austrian apocalyptic novels that are also dystopian novels?", "answer": 2006, "src": "quest_val"}
+{"id": "quest_134_p136", "question": "How many 1931 films based on works by American writers that are not a drama are mystery films (i.e., have the genre “mystery film”)?", "answer": 4, "src": "quest_val"}
+{"id": "quest_134_p495", "question": "How many 1931 films based on works by American writers that aren't a drama have the United States as their country of origin?", "answer": 16, "src": "quest_val"}
+{"id": "quest_140_p57", "question": "How many short films from 1891 were directed by William Kennedy Dickson?", "answer": 3, "src": "quest_val"}
+{"id": "quest_142_p840", "question": "How many films that are not Finnish have Finland as a narrative location (i.e., are set in Finland)?", "answer": 8, "src": "quest_val"}
+{"id": "quest_143_p105", "question": "How many mammals in Central Asia and Japan (also fauna of East Asia) have the taxon rank of species?", "answer": 3, "src": "quest_val"}
+{"id": "quest_144_p407", "question": "How many novels from the year 1640 that are about the Ming Dynasty, or that are set in Hunan, have Chinese as their language of work or name?", "answer": 5, "src": "quest_val"}
+{"id": "quest_146_p577", "question": "What is the earliest publication year among magic realism novels set in North America, excluding American magic realism novels?", "answer": 1982, "src": "quest_val"}
+{"id": "quest_147_p105", "question": "How many crustacean taxa of the United States that are not freshwater have the taxon rank of species?", "answer": 18, "src": "quest_val"}
+{"id": "quest_148_p105", "question": "How many tree taxa in Saskatchewan have the taxon rank of species?", "answer": 4, "src": "quest_val"}
+{"id": "quest_152_p7937", "question": "How many sequel science fiction literary works that are novels and were published in 1993 are there?", "answer": 4, "src": "quest_val"}
+{"id": "quest_152_p407", "question": "How many sequel science fiction novels published in 1993 have English as their language of work or name?", "answer": 4, "src": "quest_val"}
+{"id": "quest_156_p2047", "question": "What is the maximum duration among Australian science fiction adventure films that were shot in Europe?", "answer": 127, "src": "quest_val"}
+{"id": "quest_159_p495", "question": "How many 1960s British historical drama films have the United States listed as a country of origin?", "answer": 2, "src": "quest_val"}
+{"id": "quest_160_p50", "question": "How many novels were written by Marie Lu?", "answer": 7, "src": "quest_val"}
+{"id": "quest_163_p577", "question": "What is the latest publication year among sequel books set in prehistory?", "answer": 2012, "src": "quest_val"}
+{"id": "quest_170_p364", "question": "How many Swiss independent films or Swiss horror thriller films have German as an original language of the film or TV show?", "answer": 8, "src": "quest_val"}
+{"id": "quest_175_p105", "question": "How many taxa in the grape family of flowering plants have the taxon rank of genus?", "answer": 16, "src": "quest_val"}
+{"id": "quest_179_p105", "question": "How many bulbous plants have the taxon rank of genus?", "answer": 5, "src": "quest_val"}
+{"id": "quest_190_p437", "question": "How many supernatural horror films set in Nevada were distributed in a direct-to-video format?", "answer": 2, "src": "quest_val"}
+{"id": "quest_190_p2047", "question": "What is the maximum duration, in minutes, among supernatural horror films set in Nevada?", "answer": 94, "src": "quest_val"}
+{"id": "quest_206_p2047", "question": "What is the average duration of historical films from the 1980s about race and ethnicity?", "answer": 119.83, "src": "quest_val"}
+{"id": "quest_209_p50", "question": "How many novels were written by Mikhail Saltykov-Shchedrin?", "answer": 3, "src": "quest_val"}
+{"id": "quest_213_p105", "question": "How many tree taxa in Azerbaijan have the taxon rank of species?", "answer": 8, "src": "quest_val"}
+{"id": "quest_223_p407", "question": "How many novels that were first published in serial form and are also British crime novels, excluding crime novel series, are written in English?", "answer": 7, "src": "quest_val"}
+{"id": "quest_226_p105", "question": "How many garden plant taxa that are part of the flora of Europe and Canada and also garden plants of North America have the taxon rank species?", "answer": 5, "src": "quest_val"}
+{"id": "quest_230_p7937", "question": "How many literary works by Louise Erdrich have the form of creative work classified as a novel?", "answer": 9, "src": "quest_val"}
+{"id": "quest_237_p2047", "question": "How many films set in Hampshire have a documented duration value?", "answer": 6, "src": "quest_val"}
+{"id": "quest_238_p136", "question": "Among classical war films that are not set in ancient Rome, how many are in the genre of drama film?", "answer": 7, "src": "quest_val"}
+{"id": "quest_245_p364", "question": "How many 21st century South Korean drama films shot in the United States have Korean as an original language of the film?", "answer": 4, "src": "quest_val"}
+{"id": "quest_261_p105", "question": "How many desert flora taxa that are both from Chihuahua (state) and from South America have the taxon rank of species?", "answer": 3, "src": "quest_val"}
+{"id": "quest_262_p105", "question": "How many orchid taxa in Costa Rica have the taxon rank of species?", "answer": 14, "src": "quest_val"}
+{"id": "quest_263_p577", "question": "What is the average publication year of books about Los Angeles that are set in Europe?", "answer": 2010.2, "src": "quest_val"}
+{"id": "quest_268_p105", "question": "How many taxa in the Neotropical realm flora that are also part of the Flora of the Northeastern United States, excluding those in the Flora of the North-Central United States, have the taxon rank species?", "answer": 15, "src": "quest_val"}
+{"id": "quest_273_p495", "question": "How many classical war films that are not set in Rome have the United States as their country of origin?", "answer": 8, "src": "quest_val"}
+{"id": "quest_275_p7937", "question": "How many books about California from the 1910s are novels (by form of creative work)?", "answer": 5, "src": "quest_val"}
+{"id": "quest_276_p407", "question": "How many 2008 Japanese novels or animated films based on novels have Japanese as their language of work or name?", "answer": 8, "src": "quest_val"}
+{"id": "quest_282_p105", "question": "How many taxa that are part of the flora of the Netherlands Antilles, the flora of Saint Vincent and the Grenadines, or the flora of Martinique have the taxon rank of species?", "answer": 20, "src": "quest_val"}
+{"id": "quest_300_p577", "question": "Among anime films from 1958, what is the latest release year (based on publication date)?", "answer": 1958, "src": "quest_val"}
+{"id": "quest_301_p171", "question": "Among birds of the Americas that are also game birds, excluding waterfowl, how many have the parent taxon Callipepla?", "answer": 4, "src": "quest_val"}
+{"id": "quest_303_p136", "question": "How many films from the year 1911 have the genre “war film”?", "answer": 2, "src": "quest_val"}
+{"id": "quest_307_p105", "question": "How many animal taxa from Brava (Cape Verde) or São Nicolau (Cape Verde) have the taxon rank of species?", "answer": 12, "src": "quest_val"}
+{"id": "quest_315_p105", "question": "How many taxa in the order Myrtales have the taxon rank of family?", "answer": 8, "src": "quest_val"}
+{"id": "quest_316_p105", "question": "How many taxa in the fauna of South India, excluding Holarctic birds, have the taxon rank of species?", "answer": 18, "src": "quest_val"}

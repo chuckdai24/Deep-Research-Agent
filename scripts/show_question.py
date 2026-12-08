@@ -26,6 +26,10 @@ Usage / 用法:
     python scripts/show_question.py results/generation/phase2/test_memory_skip.jsonl --qid 54_p1082 \\
         --corpus "$TRQA_CORPUS" --text_chars 400
     add --raw to also print the raw LLM outputs / 加 --raw 同时打印 LLM 原始输出
+    add --prompt [N] to print the full prompt of LLM call N (default: the last call), rebuilt by replaying the
+    recorded LLM outputs and shown passages through methods/react.py; switches come from the file name
+    (or --config) / 加 --prompt [N] 打印第 N 次 LLM 调用的完整 prompt（默认最后一次）：把记录的 LLM 输出和
+    展示的段落重放给 methods/react.py 还原；开关按文件名推断（或用 --config 指定）
 
 Marks / 标记:  [R] relevant passage / 相关段落   [e] other passage of a relevant entity / 相关实体的其他段落
                [ ] not relevant / 不相关          (seen) shown before in this question / 本题之前展示过
@@ -35,6 +39,7 @@ import argparse
 import json
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 from dra import config
 from dra.evaluation import entity_id
@@ -97,6 +102,74 @@ def describe(pid, passages, text_chars):
     if len(text) > text_chars:
         text = text[:text_chars] + "..."
     return f"  {title}: {text}"
+
+
+# ---------------------------------------------------------------------------
+# Rebuilding the prompts (--prompt): replay the recorded LLM outputs and shown passages through the same ReAct
+# code. The prompts are not stored in the results, but they follow exactly from these two.
+# 还原 prompt（--prompt）：把记录下来的 LLM 输出和展示过的段落按顺序"重放"给同一份 ReAct 代码。
+# 结果文件里没有存 prompt，但 prompt 完全由这两样决定。
+# ---------------------------------------------------------------------------
+
+CONFIGS = {
+    "baseline": {},
+    "memory": {"memory": True},
+    "memory_skip": {"memory": True, "skip_seen": "passage"},
+    "memory_skip_redirect": {"memory": True, "skip_seen": "passage", "controller": "redirect"},
+}
+
+
+def config_from_filename(path):
+    """Switches from the results file name (e.g. test_memory_skip.jsonl).   从结果文件名推断开关。"""
+    name = Path(path).stem
+    for cfg in ("memory_skip_redirect", "memory_skip", "memory"):
+        if name.endswith(cfg) or f"_{cfg}_" in name:
+            return cfg
+    return "baseline"
+
+
+class ReplayLLM:
+    """Returns the recorded outputs in order and keeps every prompt.   按顺序返回记录的输出，并保存每个 prompt。"""
+
+    def __init__(self, outputs):
+        self.outputs = list(outputs)
+        self.prompts = []
+
+    def generate(self, messages, stop_sequences=None, **kwargs):
+        self.prompts.append(messages[-1]["content"])
+        if not self.outputs:
+            raise RuntimeError("more LLM calls than recorded outputs")
+        return self.outputs.pop(0)
+
+
+class ReplayRetriever:
+    """Returns the recorded shown passages of every Search in order.   按顺序返回每次 Search 记录的展示段落。"""
+
+    def __init__(self, record, passages):
+        self.queue = [step["doc_ids"] for step in record["reasoning_path"] if step.get("action_type") == "search"]
+        self.passages = passages
+
+    def search_for_step(self, query, exclude=None):
+        ids = self.queue.pop(0)
+        missing = {"title": "[passage text not available]", "contents": ""}
+        docs = [self.passages.get(pid, {"id": pid, **missing}) for pid in ids]
+        return docs, [(pid, 0.0) for pid in ids]
+
+
+def rebuild_prompts(record, passages, cfg):
+    """
+    All prompts of the question, in call order, and whether the replay matches the record.
+    这道题按调用顺序的全部 prompt，以及重放结果是否与记录一致。
+    """
+    from dra.methods.react import ReAct
+
+    llm = ReplayLLM(record["llm_outputs"])
+    react = ReAct(llm, ReplayRetriever(record, passages), **CONFIGS[cfg])
+    path, prediction = react.inference(record["question"])
+    queries = [s.get("search_query") for s in path]
+    expected = [s.get("search_query") for s in record["reasoning_path"]]
+    ok = queries == expected and str(prediction) == str(record["prediction"]) and not llm.outputs
+    return llm.prompts, ok
 
 
 def show(record, gold_ids, passages, text_chars, raw=False):
@@ -202,6 +275,19 @@ def main():
     parser.add_argument("--corpus", help="corpus .jsonl to show passage titles and text / 语料文件，用于显示段落内容")
     parser.add_argument("--text_chars", type=int, default=200, help="characters of passage text to show (default 200)")
     parser.add_argument("--raw", action="store_true", help="also print the raw LLM outputs / 同时打印 LLM 原始输出")
+    parser.add_argument(
+        "--prompt",
+        nargs="?",
+        const=-1,
+        type=int,
+        help="print the full prompt of LLM call N instead (1 = first; no N = the last call) "
+        "/ 改为打印第 N 次 LLM 调用的完整 prompt（不写 N = 最后一次）",
+    )
+    parser.add_argument(
+        "--config",
+        choices=sorted(CONFIGS),
+        help="switches of the run, for --prompt (default: from the file name) / 运行用的开关（默认按文件名推断）",
+    )
     args = parser.parse_args()
 
     records = find_record(args.file, qid=args.qid, text=args.find)
@@ -225,6 +311,21 @@ def main():
         from dra.data import load_passages  # only needed with a corpus / 只有用语料时才需要
 
         passages = load_passages(corpus, wanted_ids=gold_ids | set(shown_ids(record)))
+
+    if args.prompt is not None:
+        cfg = args.config or config_from_filename(args.file)
+        prompts, ok = rebuild_prompts(record, passages, cfg)
+        n = len(prompts) if args.prompt == -1 else args.prompt
+        if not 1 <= n <= len(prompts):
+            sys.exit(f"Call {n} does not exist; this question has {len(prompts)} LLM calls.")
+        print(f"[{record['query_id']}] config: {cfg}; prompt of LLM call {n} of {len(prompts)}")
+        if not ok:
+            print("WARNING: the replay does not match the record (wrong --config?); the prompt may differ.")
+        if not passages:
+            print("NOTE: no passage texts loaded (see runs/passages_for_results.jsonl); passages show as placeholders.")
+        print("=" * 100)
+        print(prompts[n - 1])
+        return
     show(record, gold_ids, passages, args.text_chars, raw=args.raw)
 
 

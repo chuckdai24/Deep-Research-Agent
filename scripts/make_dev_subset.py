@@ -1,6 +1,6 @@
 """
-Phase 2 dev subset: 200 random questions of the wiki2 validation set, with their qrels.
-Phase 2 的 dev 子集：从 wiki2 验证集里随机抽 200 题，连同它们的 qrels。
+Phase 2 dev subset: 400 random questions of the wiki2 validation set, with their qrels.
+Phase 2 的 dev 子集：从 wiki2 验证集里随机抽 400 题，连同它们的 qrels。
 
 Drawn once with a fixed seed (config.DEV_SEED) and committed in dev/, so every dev run uses the same questions
 and the test set is not touched while trying settings. Running it again gives the same files.
@@ -18,13 +18,13 @@ Questions that are never drawn / 不会被抽到的题：
       但对应的是不同的题。
 
 Outputs / 输出：
-    dev/queries_wiki2_dev200.jsonl     the 200 questions, in validation-file order / 200 道题，保持验证集文件里的顺序
-    dev/trec_qrels_wiki2_dev200.txt    their qrels lines, unchanged / 它们的 qrels 行，原样保留
+    dev/queries_wiki2_dev400.jsonl     the 400 questions, in validation-file order / 400 道题，保持验证集文件里的顺序
+    dev/trec_qrels_wiki2_dev400.txt    their qrels lines, unchanged / 它们的 qrels 行，原样保留
 
 Usage / 用法：
     python scripts/make_dev_subset.py
     python scripts/05_generate_answers.py --method react \\
-        --queries dev/queries_wiki2_dev200.jsonl --qrels dev/trec_qrels_wiki2_dev200.txt ...
+        --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt ...
 """
 
 import argparse
