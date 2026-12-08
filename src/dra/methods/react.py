@@ -54,6 +54,7 @@ from ..prompts import (
     COMPRESS_CUMULATIVE_OBSERVATION,
     COMPRESS_CUMULATIVE_TEMPLATE,
     COMPRESS_STEP_TEMPLATE,
+    ORACLE_REACT_REMINDER,
     ORACLE_THOUGHT,
     format_knowledge,
     format_memory,
@@ -845,11 +846,12 @@ class ReAct:
     def oracle_inference(self, question, gold_docs, generation_temp=0.7):
         """
         Same prompt as inference() (instruction, examples, question), but round 1 is written for the model and its
-        Observation holds gold_docs; the model then writes Thought 2 / Action 2. If Action 2 is not Finish[...]
+        Observation holds gold_docs, followed by prompts.ORACLE_REACT_REMINDER (the question again, and "answer
+        with Finish"); the model then writes Thought 2 / Action 2. If Action 2 is not Finish[...]
         (Search, Lookup, invalid or missing), it is not carried out: "Action 2: Finish[" is appended after the
         model's thought and the model writes only the answer, like the forced answer of inference().
-        与 inference() 的 prompt 相同（指令、示例、问题），但第 1 轮由我们替模型写好，其 Observation 是 gold_docs；
-        然后模型写 Thought 2 / Action 2。如果 Action 2 不是 Finish[...]（Search、Lookup、无效或缺失），就不执行，
+        与 inference() 的 prompt 相同（指令、示例、问题），但第 1 轮由我们替模型写好，其 Observation 是 gold_docs，
+        后面接 prompts.ORACLE_REACT_REMINDER（再写一遍问题，并要求用 Finish 作答）；然后模型写 Thought 2 / Action 2。如果 Action 2 不是 Finish[...]（Search、Lookup、无效或缺失），就不执行，
         而是在模型的 thought 后面接上 "Action 2: Finish["，让模型只写答案，和 inference() 的强制作答一样。
 
         If the prompt does not fit in context_limit, passages are dropped from the end; if it is longer than
@@ -874,6 +876,7 @@ class ReAct:
                 + self.current_step_template.format(
                     iter_num=1, think=ORACLE_THOUGHT, action_text=f"Search[{question}]", observation=obs
                 )
+                + ORACLE_REACT_REMINDER.format(question=question)
             )
 
         def thought_messages(passages):

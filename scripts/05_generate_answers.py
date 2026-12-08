@@ -56,10 +56,18 @@ ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）
     Dev subset (400 validation questions, scripts/make_dev_subset.py) / dev 子集（400 道验证集题目）：
     --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt
 
-Oracle (--method oracle, diagnostic): the ReAct prompt with all relevant passages (qrels) given in round 1,
-then the model answers (methods/react.py, ReAct.oracle_inference). Needs --qrels and the corpus, no index.
-Oracle（--method oracle，诊断）：ReAct 的 prompt，第 1 轮直接给出全部相关段落（qrels），然后模型作答
-（methods/react.py，ReAct.oracle_inference）。需要 --qrels 和语料，不需要索引。
+Oracle (diagnostic): all relevant passages (qrels, file order, at most --oracle_max_passages) are given to the
+model. Both need --qrels and the corpus, no index.
+    --method oracle_single   the single-retrieval prompt (as the paper's Oracle retriever with single retrieval)
+    --method oracle_react    the ReAct prompt, passages in round 1 (methods/react.py, ReAct.oracle_inference)
+Single retrieval and oracle_single also record a lenient answer (llm.parse_answer_lenient: a bare short answer
+without the <answer> tag also counts), next to the official one, as extra fields and summary["lenient"].
+Oracle（诊断）：把全部相关段落（qrels，文件顺序，最多 --oracle_max_passages 个）交给模型。两者都需要 --qrels
+和语料，不需要索引。
+    --method oracle_single   单次检索的 prompt（与论文中 Oracle 检索器配合单次检索相同）
+    --method oracle_react    ReAct 的 prompt，段落在第 1 轮（methods/react.py，ReAct.oracle_inference）
+单次检索和 oracle_single 在官方答案之外还记录一个宽松答案（llm.parse_answer_lenient：没有 <answer> 标签的短裸
+答案也算），作为额外字段和 summary["lenient"]。
 
 Backend (--backend) / 后端（--backend）：
     hf     HuggingFace transformers (llm.py), one question at a time; used for all Phase 1 results.
@@ -90,12 +98,12 @@ from tqdm import tqdm
 from dra import config
 from dra.data import load_passages, load_qrels, load_queries, read_trec_run
 from dra.evaluation import entity_recall_at_k, load_official_answer_metric, score_answer, summarize_answer_scores
-from dra.llm import DTYPES, LLM, extract_tag, parse_answer, resolve_dtype
+from dra.llm import DTYPES, LLM, extract_tag, parse_answer, parse_answer_lenient, resolve_dtype
 from dra.logging_utils import log_args, setup_logging
 from dra.methods.react import COMPRESS, CONTROLLERS, MEMORY_FORMATS, SKIP_SEEN
 from dra.utils import set_seed
 
-METHODS = ("single_retrieval", "react", "oracle")
+METHODS = ("single_retrieval", "react", "oracle_single", "oracle_react")
 
 
 def parse_args():
@@ -151,7 +159,7 @@ def parse_args():
         "--qrels",
         type=Path,
         default=config.QRELS_PATH,
-        help="react: relevant passages, for the retrieval metrics; oracle: the passages given "
+        help="react: relevant passages, for the retrieval metrics; oracle_*: the passages given "
         "/ ReAct：相关段落标注，用于检索指标；Oracle：交给模型的段落",
     )
     parser.add_argument(
@@ -250,7 +258,7 @@ def parse_args():
         "--max_prompt_tokens",
         type=int,
         default=None,
-        help="react / oracle: force the answer when a prompt is longer than this (round 2: 11000; default: no "
+        help="react / oracle_react: force the answer when a prompt is longer than this (round 2: 11000; default: no "
         "check, official) / ReAct / Oracle：prompt 超过这么多 token 时强制作答"
         "（第二轮：11000；默认不检查，与官方一致）",
     )
@@ -258,7 +266,7 @@ def parse_args():
         "--oracle_max_passages",
         type=int,
         default=config.ORACLE_MAX_PASSAGES,
-        help="oracle: relevant passages given at most, in qrels order (official Oracle retriever: top-k) "
+        help="oracle_*: relevant passages given at most, in qrels order (official Oracle retriever: top-k) "
         "/ Oracle：最多给多少个相关段落，按 qrels 顺序（官方 Oracle 检索器：前 k 个）",
     )
     parser.add_argument(
@@ -370,7 +378,7 @@ def parse_args():
     )
     args = parser.parse_args()
     if args.topk is None:
-        args.topk = config.READER_TOPK if args.method == "single_retrieval" else config.REACT_TOPK
+        args.topk = config.READER_TOPK if args.method in ("single_retrieval", "oracle_single") else config.REACT_TOPK
     if args.reranker and args.method != "react":
         parser.error("--reranker is only used by --method react")
     return args
@@ -431,7 +439,14 @@ def keep_finished_lines(path, finished_ids, query_id_of):
 # ---------------------------------------------------------------------------
 
 
-def make_single_retrieval(args, llm, queries, logger):
+def make_single_retrieval(args, llm, queries, logger, run=None):
+    """
+    Single retrieval: the top --topk passages of each question in the official prompt, one LLM call.
+    run: {query id: [passage ids]}; default: the retrieval results of step 3 (--run_file). The oracle passes the
+    relevant passages instead (make_oracle_single).
+    单次检索：每题前 --topk 个段落放进官方 prompt，调用一次 LLM。run：{题目 id: [段落 id]}；默认是步骤 3 的检索
+    结果（--run_file）。Oracle 改为传入相关段落（make_oracle_single）。
+    """
     from dra.methods.single_retrieval import SingleRetrieval, build_messages
 
     # Retrieval results of step 3, and the passage texts they point to.
@@ -439,25 +454,44 @@ def make_single_retrieval(args, llm, queries, logger):
     # (top-k of each question, duplicates removed by the set), then scan the corpus once and keep only those.
     # 步骤 3 的检索结果，以及它们对应的段落原文。映射表：段落 id -> 段落记录。
     # 先列出所有题目需要的段落 id（每题前 k 个，集合自动去重），再扫描一遍语料，只保留这些。
-    run = read_trec_run(args.run_file)
+    if run is None:
+        run = read_trec_run(args.run_file)
     needed = {doc_id for q in queries for doc_id in run.get(q["id"], [])[: args.topk]}
     id_to_passage = load_passages(args.corpus_path, wanted_ids=needed)
     logger.info("Passages needed: %d", len(needed))
     method = SingleRetrieval(llm)
 
+    # With vLLM a prompt longer than max_model_len - max_new_tokens is an error. Retrieved top-50 prompts always
+    # fit (longest 11,515 tokens); relevant passages may be longer, so passages are dropped from the end until the
+    # prompt fits, and counted. HF: no limit (None).
+    # 用 vLLM 时，prompt 超过 max_model_len - max_new_tokens 会报错。检索得到的前 50 个段落总是放得下（最长 11,515
+    # token）；相关段落可能更长，所以从末尾去掉段落直到放得下，并记录去掉了几个。HF：不限制（None）。
+    fit = args.max_model_len - args.max_new_tokens if args.backend == "vllm" else None
+
     def passages_of(q):
         # Top-k passages (ids missing from the corpus are skipped, normally none).
         # 前 k 个段落（语料里找不到的 id 跳过，正常没有）。
         doc_ids = run.get(q["id"], [])[: args.topk]
-        return [id_to_passage[d] for d in doc_ids if d in id_to_passage]
+        passages = [id_to_passage[d] for d in doc_ids if d in id_to_passage]
+        dropped = 0
+        while fit is not None and passages and llm.count_tokens(build_messages(q["question"], passages)) > fit:
+            passages.pop()
+            dropped += 1
+        dropped_for_length[q["id"]] = dropped
+        return passages
 
-    def result(raw, passages, usage):
-        # Raw output -> the text inside <answer>...</answer>, None if there is no tag.
-        # 原始输出 -> 取 <answer>...</answer>，没有标签时为 None。
+    dropped_for_length = {}
+
+    def result(q, raw, passages, usage):
+        # Raw output -> the text inside <answer>...</answer>, None if there is no tag. The lenient answer is
+        # scored separately (main loop) and does not change the official scores.
+        # 原始输出 -> 取 <answer>...</answer>，没有标签时为 None。宽松答案单独判分（主循环），不改变官方分数。
         return {
             "prediction": parse_answer(raw),
+            "prediction_lenient": parse_answer_lenient(raw),
             "fields": {
                 "raw_output": raw,
+                "passages_dropped_for_length": dropped_for_length.get(q["id"], 0),
                 # For analysis: whether the official <answer> tag is there, how many passages went into the
                 # prompt, token counts (llm.last_usage).
                 # 分析用：有没有官方要求的 <answer> 标签、prompt 里放了几个段落、token 数（llm.last_usage）。
@@ -477,7 +511,7 @@ def make_single_retrieval(args, llm, queries, logger):
                 max_new_tokens=args.max_new_tokens,
                 temperature=args.temperature,
             )
-            return [result(raw, p, usage) for (raw, usage), p in zip(outputs, passages, strict=True)]
+            return [result(q, raw, p, usage) for q, (raw, usage), p in zip(qs, outputs, passages, strict=True)]
 
         return answer_batch, args.vllm_batch_size
 
@@ -485,7 +519,7 @@ def make_single_retrieval(args, llm, queries, logger):
         # One LLM call per question.   每题调用一次 LLM。
         passages = passages_of(q)
         raw = method.answer(q["question"], passages, max_new_tokens=args.max_new_tokens, temperature=args.temperature)
-        return result(raw, passages, llm.last_usage)
+        return result(q, raw, passages, llm.last_usage)
 
     return one_at_a_time(answer), 1
 
@@ -699,7 +733,29 @@ def read_qrels_in_order(path):
     return qrels
 
 
-def make_oracle(args, llm, queries, logger):
+def make_oracle_single(args, llm, queries, logger):
+    """
+    Oracle in single-retrieval format: the relevant passages (qrels, file order, at most --oracle_max_passages)
+    instead of the retrieved ones, in the same official prompt; scored as single retrieval (with the lenient answer).
+    单次检索格式的 Oracle：用相关段落（qrels，文件顺序，最多 --oracle_max_passages 个）代替检索结果，放进同样的
+    官方 prompt；判分与单次检索相同（含宽松答案）。
+    """
+    qrels = read_qrels_in_order(args.qrels)
+    run = {q["id"]: qrels.get(q["id"], [])[: args.oracle_max_passages] for q in queries}
+    answer_batch, batch_size = make_single_retrieval(args, llm, queries, logger, run=run)
+
+    def with_counts(qs):
+        outs = answer_batch(qs)
+        for q, out in zip(qs, outs, strict=True):
+            n_gold = len(qrels.get(q["id"], []))
+            out["fields"]["oracle_num_gold"] = n_gold
+            out["fields"]["oracle_cut_by_max_passages"] = max(n_gold - args.oracle_max_passages, 0)
+        return outs
+
+    return with_counts, batch_size
+
+
+def make_oracle_react(args, llm, queries, logger):
     """
     Oracle (diagnostic): every question gets its relevant passages (qrels, file order, at most
     --oracle_max_passages) in the Observation of round 1 of the ReAct prompt (ReAct.oracle_inference).
@@ -764,10 +820,29 @@ def summarize(records, method, tolerances):
     summary = summarize_answer_scores(scores, tolerances)
     n = max(len(records), 1)
     summary["seconds_per_question"] = sum(r["seconds"] for r in records) / n
-    if method == "single_retrieval":
+    if method in ("single_retrieval", "oracle_single"):
         summary["no_answer_tag"] = sum(r["prediction"] is None for r in records)
         summary["hit_max_new_tokens"] = sum(r["hit_max_new_tokens"] for r in records)
-    elif method == "oracle":
+        # Lenient answers (records written before this field have none).   宽松答案（此字段之前写的记录没有）。
+        lenient = [r for r in records if "exact_match_lenient" in r]
+        if lenient:
+            summary["lenient"] = summarize_answer_scores(
+                [
+                    {
+                        "exact_match": r["exact_match_lenient"],
+                        "soft_matches": {float(k): v for k, v in r["soft_matches_lenient"].items()},
+                    }
+                    for r in lenient
+                ],
+                tolerances,
+            )
+            summary["lenient"]["no_answer"] = sum(r["prediction_lenient"] is None for r in lenient)
+        summary["questions_dropped_for_length"] = sum(r.get("passages_dropped_for_length", 0) > 0 for r in records)
+        if method == "oracle_single":
+            summary["mean_gold_passages"] = sum(r["oracle_num_gold"] for r in records) / n
+            summary["mean_passages_given"] = sum(r["num_passages"] for r in records) / n
+            summary["questions_cut_by_max_passages"] = sum(r["oracle_cut_by_max_passages"] > 0 for r in records)
+    elif method == "oracle_react":
         summary["finish_reasons"] = dict(Counter(r["finish_reason"] for r in records))
         summary["replaced_actions"] = dict(Counter(str(r["oracle_replaced_action"]) for r in records))
         summary["mean_gold_passages"] = sum(r["oracle_num_gold"] for r in records) / n
@@ -887,8 +962,10 @@ def main():
     #    方法：answer_batch(题目列表) -> 每题的预测和字段（见上面的函数）。
     if args.method == "single_retrieval":
         answer_batch, batch_size = make_single_retrieval(args, llm, queries, logger)
-    elif args.method == "oracle":
-        answer_batch, batch_size = make_oracle(args, llm, queries, logger)
+    elif args.method == "oracle_single":
+        answer_batch, batch_size = make_oracle_single(args, llm, queries, logger)
+    elif args.method == "oracle_react":
+        answer_batch, batch_size = make_oracle_react(args, llm, queries, logger)
     else:
         answer_batch, batch_size = make_react(args, llm, logger)
 
@@ -922,6 +999,19 @@ def main():
                 #    {"exact_match": bool, "soft_matches": {1.0: bool, 5.0: bool, ..., 90.0: bool}}。
                 pred = out["prediction"]
                 score = score_answer(soft_exact_match, pred, q["answer"], tolerances, decimals=config.ANSWER_DECIMALS)
+                # Lenient answer (single retrieval, oracle_single): scored the same way, kept apart.
+                # 宽松答案（单次检索、oracle_single）：同样判分，单独存放。
+                if "prediction_lenient" in out:
+                    lenient = score_answer(
+                        soft_exact_match,
+                        out["prediction_lenient"],
+                        q["answer"],
+                        tolerances,
+                        decimals=config.ANSWER_DECIMALS,
+                    )
+                    score["prediction_lenient"] = out["prediction_lenient"]
+                    score["exact_match_lenient"] = lenient["exact_match"]
+                    score["soft_matches_lenient"] = lenient["soft_matches"]
 
                 # c. React: write this question's rankings first, its results line last. The results line marks
                 #    the question as finished; if the job stops in between, resuming removes these lines again.

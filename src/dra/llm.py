@@ -219,3 +219,35 @@ def parse_answer(text):
     没有标签就是没有答案（None），判分时按答错算。
     """
     return extract_tag(text, "answer")
+
+
+# Most words a bare answer (no <answer> tag) may have to count in parse_answer_lenient.
+# parse_answer_lenient 中没有 <answer> 标签的裸答案最多几个词。
+LENIENT_MAX_WORDS = 5
+
+
+def parse_answer_lenient(text):
+    """
+    Lenient answer extraction, for analysis next to the official parse_answer (not in the official code).
+    In Phase 1 single retrieval, 564 of the 625 outputs without an <answer> tag (vLLM run) were a bare short answer
+    such as "1991", which the official rule scores as wrong. In this order:
+      1. <answer>...</answer>, as parse_answer;
+      2. an <answer> tag that is never closed: the text after it;
+      3. otherwise the output without its <think>...</think> part, if that has at most LENIENT_MAX_WORDS words;
+      4. else None (no answer).
+    宽松的答案提取，作为官方 parse_answer 之外的分析指标（官方代码里没有）。在 Phase 1 单次检索中，没有 <answer>
+    标签的 625 个输出里有 564 个是 "1991" 这样的短裸答案（vLLM 运行），按官方规则判错。依次：
+      1. <answer>...</answer>，与 parse_answer 相同；
+      2. 有 <answer> 但没有闭合：取它后面的文字；
+      3. 否则去掉 <think>...</think> 部分后的输出，如果不超过 LENIENT_MAX_WORDS 个词；
+      4. 都不是则为 None（没有答案）。
+    """
+    tagged = extract_tag(text, "answer")
+    if tagged is not None:
+        return tagged
+    if "<answer>" in text:
+        return text.split("<answer>", 1)[1].strip() or None
+    rest = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+    if rest and len(rest.split()) <= LENIENT_MAX_WORDS:
+        return rest
+    return None

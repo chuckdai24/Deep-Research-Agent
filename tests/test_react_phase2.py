@@ -431,7 +431,11 @@ def test_oracle_model_finishes():
     assert prompts[0].endswith(
         "Question: How many?\nThought 1: I need to find the documents relevant to the question.\n"
         "Action 1: Search[How many?]\n"
-        "Observation 1: Doc 1 (Title: Title 1) text 1\nDoc 2 (Title: Title 2) text 2\nThought 2:"
+        "Observation 1: Doc 1 (Title: Title 1) text 1\nDoc 2 (Title: Title 2) text 2\n"
+        "All documents relevant to the question are given in Observation 1 above; no more searching is needed.\n"
+        "Question: How many?\n"
+        "Using only these documents, write your reasoning in Thought 2, then give the final answer as "
+        "Action 2: Finish[answer].\nThought 2:"
     )
     assert pred == "2" and react.finish_reason == "model" and not react.forced_finish
     assert react.oracle_info == {"given": 2, "dropped_for_length": 0, "replaced_action": None}
@@ -443,7 +447,7 @@ def test_oracle_model_finishes():
 
 def test_oracle_other_action_is_replaced_by_the_forced_answer():
     react, prompts, _, pred = oracle([" Let me check.\nAction 2: Search[more]\nObservation 2:", "2]"])
-    assert prompts[1].endswith("text 2\nThought 2: Let me check.\nAction 2: Finish[")
+    assert prompts[1].endswith("Finish[answer].\nThought 2: Let me check.\nAction 2: Finish[")
     assert pred == "2" and react.finish_reason == "forced" and react.forced_finish
     assert react.oracle_info["replaced_action"] == "search"
     # No "Action 2:" at all: the first line is the thought, then the forced answer.
@@ -458,7 +462,7 @@ def test_oracle_long_prompts():
     # Longer than max_prompt_tokens: no thought, the answer is forced right after Observation 1.
     # 超过 max_prompt_tokens：不生成 thought，紧接 Observation 1 强制作答。
     react, limited, _, pred = oracle(["5]"], max_prompt_tokens=len(prompts[0]) - 1)
-    assert len(limited) == 1 and limited[0].endswith("text 2\nAction 2: Finish[")
+    assert len(limited) == 1 and limited[0].endswith("Finish[answer].\nAction 2: Finish[")
     assert react.finish_reason == "max_prompt" and pred == "5"
     # Does not fit in the context: passages are dropped from the end.   放不进上下文：从末尾去掉段落。
     react, _, path, _ = oracle([" x\nAction 2: Finish[1]"], context_limit=len(prompts[0]) - 1 + 1024)

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Phase 2, round 2: submit ReAct configurations as separate jobs (vLLM, 2 GPUs, csedu-large with 40G each;
-# the oracle needs no index and runs on csedu-normal with 24G).
+# the two oracles need no index and run on csedu-normal with 24G).
 # Phase 2 第二轮：把各个 ReAct 配置作为单独的作业提交（vLLM、2 块 GPU、每个 csedu-large 40G；
-# oracle 不需要索引，用 csedu-normal 24G）。
+# 两个 oracle 不需要索引，用 csedu-normal 24G）。
 # The plan is in docs/phase2_experiment_plan.md (local). The phase2-v1 configurations (memory, memory_skip,
 # memory_skip_redirect) are only reproducible with the code of git tag phase2-v1.
 # 方案见 docs/phase2_experiment_plan.md（本地）。phase2-v1 的配置（memory、memory_skip、memory_skip_redirect）
@@ -27,7 +27,10 @@
 #     skip_document         no passage of a document shown in an earlier Search / 不展示之前出现过的文档的段落
 #     compress_step         each Search's passages replaced by an LLM summary / 每次的段落换成 LLM 摘要
 #     compress_cumulative   one knowledge text, updated after every Search / 一份知识，每次 Search 后更新
-#     oracle                diagnostic: all relevant passages given in round 1 / 诊断：第 1 轮直接给全部相关段落
+#     (oracle_single is compared with single retrieval in its own job: cluster/oracle_vs_single.sbatch)
+#     （oracle_single 和单次检索的对比在单独的作业里：cluster/oracle_vs_single.sbatch）
+#     oracle_react          diagnostic: all relevant passages in ReAct round 1, question repeated, Finish asked for
+#                           诊断：全部相关段落放在 ReAct 第 1 轮，再写一遍问题，要求用 Finish 作答
 # Every configuration also gets --max_prompt_tokens 11000 (forced answer when the prompt is longer) and
 # --save_prompts.
 # 每个配置都加 --max_prompt_tokens 11000（prompt 更长时强制作答）和 --save_prompts。
@@ -50,7 +53,7 @@ set -eo pipefail
 # 内存里；vLLM 版 ReAct 用 60G 时峰值约 20G，而用 30G 时每次检索约 16 秒（正常 1.3 秒）。请看 summary 里的
 # mean_search_seconds。
 MEM="${MEM:-40G}"
-ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_document compress_step compress_cumulative oracle)
+ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_document compress_step compress_cumulative oracle_react)
 DEV=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
 
 SPLIT="${1:-}"
@@ -80,7 +83,7 @@ switches() {
         skip_document)       echo "--skip_seen document" ;;
         compress_step)       echo "--compress step" ;;
         compress_cumulative) echo "--compress cumulative" ;;
-        oracle)              echo "--method oracle" ;;
+        oracle_react)        echo "--method oracle_react" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }
@@ -95,7 +98,7 @@ for CFG in "${CONFIGS[@]}"; do
     # oracle 按 id 读段落，不加载索引：csedu-normal（有自己的限额）就够了。
     # csedu-normal allows at most 12 hours; the oracle makes 1-2 LLM calls per question, so that is enough.
     # csedu-normal 最多 12 小时；oracle 每题只调用 1-2 次 LLM，足够了。
-    if [ "$CFG" = oracle ]; then
+    if [[ "$CFG" == oracle_* ]]; then
         RES=(--qos=csedu-normal --mem=24G --time="$([ "$SPLIT" = test ] && echo 12:00:00 || echo "$TIME")")
     else
         RES=(--qos=csedu-large --mem="$MEM" --time="$TIME")

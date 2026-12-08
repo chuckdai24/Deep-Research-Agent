@@ -6,7 +6,7 @@ llm.py 的单元测试：dtype 名称、停止序列与输出解析（不加载 
 import pytest
 import torch
 
-from dra.llm import StopOnSequence, extract_tag, parse_answer, resolve_dtype
+from dra.llm import StopOnSequence, extract_tag, parse_answer, parse_answer_lenient, resolve_dtype
 
 
 def test_resolve_dtype():
@@ -43,6 +43,21 @@ def test_parse_answer_with_tag():
 
 def test_parse_answer_empty_output():
     assert parse_answer("") is None
+
+
+def test_parse_answer_lenient():
+    # 1. The official tag wins.   1. 官方标签优先。
+    assert parse_answer_lenient("<think>x</think><answer> 7 </answer> 9") == "7"
+    # 2. <answer> never closed: the text after it.   2. <answer> 没有闭合：取它后面的文字。
+    assert parse_answer_lenient("<answer> 12") == "12"
+    # 3. A bare short answer, also after a <think> block (as in Phase 1: "1991").
+    #    3. 短的裸答案，<think> 块之后的也算（与 Phase 1 中的 "1991" 一样）。
+    assert parse_answer_lenient("1991") == "1991"
+    assert parse_answer_lenient("<think>reasoning</think>\n1912") == "1912"
+    # 4. Longer text, or nothing: no answer.   4. 较长的文字或空输出：没有答案。
+    assert parse_answer_lenient("There are many novels about vampires in this list.") is None
+    assert parse_answer_lenient("") is None
+    assert parse_answer_lenient("<think>only reasoning</think>") is None
 
 
 class CharTokenizer:

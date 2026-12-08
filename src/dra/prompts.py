@@ -120,6 +120,17 @@ COMPRESS_CUMULATIVE_OBSERVATION = "Knowledge updated."
 # Oracle (diagnostic): the first round, written for the model; Observation 1 holds all relevant passages.
 # Oracle（诊断）：替模型写好的第一轮；Observation 1 里是全部相关段落。
 ORACLE_THOUGHT = "I need to find the documents relevant to the question."
+# Oracle in ReAct format (05 --method oracle_react): added after Observation 1, before "Thought 2:". It repeats the
+# question (in smoke tests the model answered one of the six examples instead) and asks for Finish (the model chose
+# Lookup or Search instead).
+# ReAct 格式的 Oracle（05 --method oracle_react）：加在 Observation 1 之后、"Thought 2:" 之前。再写一遍问题（smoke
+# 测试中模型回答了六个示例中的一个问题），并要求用 Finish 作答（模型改用了 Lookup 或 Search）。
+ORACLE_REACT_REMINDER = (
+    "All documents relevant to the question are given in Observation 1 above; no more searching is needed.\n"
+    "Question: {question}\n"
+    "Using only these documents, write your reasoning in Thought 2, then give the final answer as "
+    "Action 2: Finish[answer].\n"
+)
 
 
 def react_instruction(memory=False, memory_format="v1"):
