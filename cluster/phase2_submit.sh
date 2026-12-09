@@ -53,43 +53,25 @@ set -eo pipefail
 # 内存里；vLLM 版 ReAct 用 60G 时峰值约 20G，而用 30G 时每次检索约 16 秒（正常 1.3 秒）。请看 summary 里的
 # mean_search_seconds。
 MEM="${MEM:-40G}"
-ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_document compress_step compress_cumulative oracle_react)
-DEV=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
+# Configurations, their switches and the data of each split: cluster/phase2_configs.sh (shared with
+# cloud/run_autodl.sh).   配置、开关和各划分的数据：cluster/phase2_configs.sh（与 cloud/run_autodl.sh 共用）。
+source "$(dirname "${BASH_SOURCE[0]}")/phase2_configs.sh"
 
 SPLIT="${1:-}"
 shift || true
 CONFIGS=("$@")
 case "$SPLIT" in
-    smoke) DATA=("${DEV[@]}" --limit 3); TIME=01:00:00 ;;
-    dev)   DATA=("${DEV[@]}");           TIME=08:00:00 ;;
-    test)  DATA=();                      TIME=24:00:00
+    smoke) TIME=01:00:00 ;;
+    dev)   TIME=08:00:00 ;;
+    test)  TIME=24:00:00
            if [ ${#CONFIGS[@]} -eq 0 ]; then echo "test: name the configurations to run" >&2; exit 1; fi ;;
     *)     echo "usage: bash cluster/phase2_submit.sh smoke|dev|test [config ...]" >&2; exit 1 ;;
 esac
-if [ ${#CONFIGS[@]} -eq 0 ]; then CONFIGS=("${ALL[@]}"); fi
-
-switches() {
-    case "$1" in
-        baseline)            echo "" ;;
-        # The reranker shares the first GPU with vLLM and the Contriever encoder: vLLM takes a bit less memory
-        # (only its KV cache gets smaller, which one question at a time does not need).
-        # 重排器和 vLLM、Contriever 编码器共用第一块 GPU：vLLM 少占一点显存（只是 KV cache 变小，一次一题用不到）。
-        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.85" ;;
-        topk5)               echo "--topk 5" ;;
-        topk10)              echo "--topk 10" ;;
-        memory_v2)           echo "--memory --memory_format v2" ;;
-        controller)          echo "--controller redirect --stagnation_k 1" ;;
-        skip_passage)        echo "--skip_seen passage" ;;
-        skip_document)       echo "--skip_seen document" ;;
-        compress_step)       echo "--compress step" ;;
-        compress_cumulative) echo "--compress cumulative" ;;
-        oracle_react)        echo "--method oracle_react" ;;
-        *) echo "unknown configuration: $1" >&2; return 1 ;;
-    esac
-}
+read -r -a DATA <<< "$(p2_data "$SPLIT")"
+if [ ${#CONFIGS[@]} -eq 0 ]; then CONFIGS=("${P2_ALL[@]}"); fi
 
 # Check every name before submitting anything.   提交之前先检查所有名字。
-for CFG in "${CONFIGS[@]}"; do switches "$CFG" > /dev/null; done
+for CFG in "${CONFIGS[@]}"; do p2_switches "$CFG" > /dev/null; done
 
 mkdir -p results/generation/phase2_r2 runs/phase2_r2
 for CFG in "${CONFIGS[@]}"; do
@@ -105,8 +87,7 @@ for CFG in "${CONFIGS[@]}"; do
     fi
     # shellcheck disable=SC2046  # the switches are meant to be split into separate words / 开关要拆成单独的参数
     sbatch "${RES[@]}" --job-name="p2r2_${NAME}" \
-        cluster/step1_2_react.sbatch --backend vllm $(switches "$CFG") "${DATA[@]}" \
-        --max_prompt_tokens 11000 --save_prompts \
+        cluster/step1_2_react.sbatch --backend vllm $(p2_switches "$CFG") "${DATA[@]}" "${P2_COMMON[@]}" \
         --runs_dir runs/phase2_r2 \
         --output "results/generation/phase2_r2/${NAME}.jsonl"
 done
