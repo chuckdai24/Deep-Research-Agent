@@ -30,9 +30,13 @@ p2_switches() {
     case "$1" in
         baseline)            echo "" ;;
         # The reranker shares the first GPU with vLLM and the Contriever encoder: vLLM takes a bit less memory
-        # (only its KV cache gets smaller, which one question at a time does not need).
+        # (only its KV cache gets smaller, which one question at a time does not need). The KV cache must still
+        # hold max_model_len (12,800) tokens: with 2x 11 GB cards 0.85 left room for only 9,984 (job 12676912);
+        # 0.87 gives about 18,000.
         # 重排器和 vLLM、Contriever 编码器共用第一块 GPU：vLLM 少占一点显存（只是 KV cache 变小，一次一题用不到）。
-        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.85" ;;
+        # KV cache 仍须放得下 max_model_len（12,800）个 token：两块 11 GB 卡上 0.85 只够 9,984（作业 12676912）；
+        # 0.87 约 18,000。
+        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87" ;;
         topk5)               echo "--topk 5" ;;
         topk10)              echo "--topk 10" ;;
         memory_v2)           echo "--memory --memory_format v2" ;;
