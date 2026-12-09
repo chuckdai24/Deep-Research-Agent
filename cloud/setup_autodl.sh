@@ -30,6 +30,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/env_autodl.sh"
 cd "$REPO_DIR"
 mkdir -p "$MYDATA" "$HF_HOME" "$PIP_CACHE_DIR"
 
+echo "== 0. Submodule external/total-recall-qa (the official answer metric is loaded from it)"
+# A plain git clone leaves it empty; 05 then fails when scoring (FileNotFoundError: generation_eval_metrics.py).
+# 普通的 git clone 不会拉取它；那样 05 在判分时会失败（FileNotFoundError: generation_eval_metrics.py）。
+git submodule update --init external/total-recall-qa
+test -f external/total-recall-qa/c5_task_evaluation/metrics/generation_eval_metrics.py
+
 echo "== 1. venv $VENV with the cluster's package versions (cloud/requirements-vllm.lock)"
 # The cluster used Python 3.10.12; the lock file was made there.   集群用的是 Python 3.10.12；锁定文件是在那里生成的。
 python3 --version
