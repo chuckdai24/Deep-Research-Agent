@@ -36,7 +36,11 @@ p2_switches() {
         # 重排器和 vLLM、Contriever 编码器共用第一块 GPU：vLLM 少占一点显存（只是 KV cache 变小，一次一题用不到）。
         # KV cache 仍须放得下 max_model_len（12,800）个 token：两块 11 GB 卡上 0.85 只够 9,984（作业 12676912）；
         # 0.87 约 18,000。
-        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87" ;;
+        # --corpus_in_memory: the 1000 passages per Search are cut from the corpus held in memory (+3.8 GB);
+        # read from the cluster's network disk they took 25-55 s per Search (job 12677463).
+        # --corpus_in_memory：每次 Search 的 1000 个段落从内存里的语料切出来（多占 3.8 GB）；从集群的网络盘读
+        # 时每次 Search 要 25–55 秒（作业 12677463）。
+        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87 --corpus_in_memory" ;;
         topk5)               echo "--topk 5" ;;
         topk10)              echo "--topk 10" ;;
         memory_v2)           echo "--memory --memory_format v2" ;;

@@ -292,6 +292,7 @@ class StepRetriever:
         for pos, doc in records.items():
             if doc["id"] != self.dense.passage_ids[pos]:
                 raise ValueError(f"corpus line {pos} has id {doc['id']}, expected {self.dense.passage_ids[pos]}")
+        read_seconds = time.perf_counter() - start
         scores = self.reranker.score(query, [passage_text(records[pos]) for pos, _ in top])
         order = sorted(range(len(top)), key=lambda i: -scores[i])
         reranked = [(top[i][0], float(scores[i])) for i in order]
@@ -301,5 +302,7 @@ class StepRetriever:
         self.last_info = {
             "_dense_rank": {self.dense.passage_ids[pos]: r for r, (pos, _) in enumerate(hits, start=1)},
             "rerank_seconds": round(time.perf_counter() - start, 3),
+            # Of which reading the passages from the corpus.   其中从语料读段落用的秒数。
+            "rerank_read_seconds": round(read_seconds, 3),
         }
         return reranked, records

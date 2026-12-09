@@ -110,3 +110,15 @@ def test_corpus_reader_reads_lines_by_number_and_caches_offsets(tmp_path):
     reader = CorpusReader(corpus, offsets_cache=cache)
     assert reader.get(2) == rows[2]
     reader.close()
+
+
+def test_corpus_reader_in_memory_reads_the_same_lines(tmp_path):
+    corpus = tmp_path / "corpus.jsonl"
+    rows = [*CORPUS, {"id": "30-0001", "contents": "Zürich\n苏黎世"}]
+    # Last line without "\n" (the end of the file is the end of the line).   最后一行没有 "\n"（文件结尾即行尾）。
+    text = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+    corpus.write_text(text, encoding="utf-8")
+
+    reader = CorpusReader(corpus, in_memory=True)
+    assert [reader.get(i) for i in (3, 0, 2, 1)] == [rows[3], rows[0], rows[2], rows[1]]
+    reader.close()

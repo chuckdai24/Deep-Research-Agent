@@ -231,9 +231,14 @@ class CorpusReader:
 
     offsets_cache: .npy file; read it if it exists, otherwise scan the corpus and write it for next time.
     offsets_cache：.npy 文件；存在就直接读，不存在就扫描语料后写入，下次直接读。
+    in_memory: read the whole file into memory once (3.8 GB) and cut lines out of it. For many reads per
+        Search (the reranker reads 1000): on the cluster's network disk every jump costs tens of milliseconds
+        (job 12677463: 25-55 s per Search for 1000 lines).
+        把整个文件一次读进内存（3.8 GB），之后从里面切出各行。适合每次 Search 读很多行的情况（重排器读
+        1000 行）：在集群的网络盘上每跳一次要几十毫秒（作业 12677463：1000 行每次 Search 25–55 秒）。
     """
 
-    def __init__(self, corpus_path, offsets_cache=None):
+    def __init__(self, corpus_path, offsets_cache=None, in_memory=False):
         self.corpus_path = Path(corpus_path)
         if offsets_cache is not None and Path(offsets_cache).exists():
             self.offsets = np.load(offsets_cache)
@@ -242,9 +247,14 @@ class CorpusReader:
             if offsets_cache is not None:
                 Path(offsets_cache).parent.mkdir(parents=True, exist_ok=True)
                 np.save(offsets_cache, self.offsets)
-        # Kept open for the whole run: opening the file for every read would be slower.
-        # 整个运行期间保持打开：每读一次就打开一次文件会更慢。
-        self._file = open(self.corpus_path, "rb")  # noqa: SIM115
+        self._data = None
+        self._file = None
+        if in_memory:
+            self._data = self.corpus_path.read_bytes()
+        else:
+            # Kept open for the whole run: opening the file for every read would be slower.
+            # 整个运行期间保持打开：每读一次就打开一次文件会更慢。
+            self._file = open(self.corpus_path, "rb")  # noqa: SIM115
 
     def __len__(self):
         return len(self.offsets)
@@ -254,11 +264,17 @@ class CorpusReader:
         Return line line_number of the corpus as a dict (e.g. {"id", "title", "section", "contents"}).
         返回语料第 line_number 行，解析成字典（例如 {"id", "title", "section", "contents"}）。
         """
-        self._file.seek(int(self.offsets[line_number]))
+        start = int(self.offsets[line_number])
+        if self._data is not None:
+            end = self._data.find(b"\n", start)
+            return json.loads(self._data[start : end if end != -1 else len(self._data)])
+        self._file.seek(start)
         return json.loads(self._file.readline())
 
     def close(self):
-        self._file.close()
+        if self._file is not None:
+            self._file.close()
+        self._data = None
 
 
 # ---------------------------------------------------------------------------

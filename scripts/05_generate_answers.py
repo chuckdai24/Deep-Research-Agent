@@ -151,6 +151,14 @@ def parse_args():
         help="react: cached byte position of every corpus line / ReAct：语料每一行字节位置的缓存",
     )
     parser.add_argument(
+        "--corpus_in_memory",
+        action="store_true",
+        help="react: read the whole corpus into memory (+3.8 GB) instead of jumping in the file for every passage "
+        "(use with --reranker: 1000 reads per Search are slow on a network disk) "
+        "/ ReAct：把整个语料读进内存（多占 3.8 GB），而不是每个段落都在文件里跳着读（和 --reranker 一起用："
+        "每次 Search 读 1000 行，在网络盘上很慢）",
+    )
+    parser.add_argument(
         "--retriever_model",
         default=config.RETRIEVER_MODEL,
         help="react: query encoder, the model the index was built with / ReAct：问题编码模型，与建索引时一致",
@@ -559,7 +567,7 @@ def make_react(args, llm, logger):
     logger.info("Loading index %s (FAISS threads: %d)", args.index_path, num_threads)
     dense = DenseRetriever(args.index_path, passage_ids, encoder, num_threads=num_threads)
     logger.info("Index vectors: %d", dense.index.ntotal)
-    corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache)
+    corpus = CorpusReader(args.corpus_path, offsets_cache=args.offsets_cache, in_memory=args.corpus_in_memory)
     reranker = None
     if args.reranker:
         # Phase 2 experiment 1. On the GPU next to the reader (with vLLM: the share left by
@@ -886,6 +894,9 @@ def summarize(records, method, tolerances):
         reranked = [x["rerank_seconds"] for r in records for x in r.get("search_log", []) if "rerank_seconds" in x]
         if reranked:
             summary["mean_rerank_seconds_per_search"] = sum(reranked) / len(reranked)
+            reads = [x["rerank_read_seconds"] for r in records for x in r["search_log"] if "rerank_read_seconds" in x]
+            if reads:
+                summary["mean_rerank_read_seconds_per_search"] = sum(reads) / len(reads)
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:
