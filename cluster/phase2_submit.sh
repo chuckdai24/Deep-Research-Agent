@@ -53,6 +53,13 @@ set -eo pipefail
 # 内存里；vLLM 版 ReAct 用 60G 时峰值约 20G，而用 30G 时每次检索约 16 秒（正常 1.3 秒）。请看 summary 里的
 # mean_search_seconds。
 MEM="${MEM:-40G}"
+# QOS of the non-oracle jobs; e.g. QOS=csedu-normal MEM=30G (csedu-normal: at most 31G and 12 hours per job, but
+# its own limits, so it does not wait for the shared csedu-large pool). Add --vllm_swap_space 0 via EXTRA to save
+# 8 GB of CPU memory.
+# 非 oracle 作业的 QOS；例如 QOS=csedu-normal MEM=30G（csedu-normal 每个作业最多 31G、12 小时，但有自己的限额，
+# 不用等全组共用的 csedu-large）。可通过 EXTRA 加上 --vllm_swap_space 0，省下 8 GB CPU 内存。
+QOS="${QOS:-csedu-large}"
+read -r -a EXTRA_ARGS <<< "${EXTRA:-}"
 # Configurations, their switches and the data of each split: cluster/phase2_configs.sh (shared with
 # cloud/run_autodl.sh).   配置、开关和各划分的数据：cluster/phase2_configs.sh（与 cloud/run_autodl.sh 共用）。
 source "$(dirname "${BASH_SOURCE[0]}")/phase2_configs.sh"
@@ -83,12 +90,13 @@ for CFG in "${CONFIGS[@]}"; do
     if [[ "$CFG" == oracle_* ]]; then
         RES=(--qos=csedu-normal --mem=24G --time="$([ "$SPLIT" = test ] && echo 12:00:00 || echo "$TIME")")
     else
-        RES=(--qos=csedu-large --mem="$MEM" --time="$TIME")
+        # csedu-normal allows at most 12 hours per job.   csedu-normal 每个作业最多 12 小时。
+        RES=(--qos="$QOS" --mem="$MEM" --time="$([ "$QOS" = csedu-normal ] && [ "$SPLIT" = test ] && echo 12:00:00 || echo "$TIME")")
     fi
     # shellcheck disable=SC2046  # the switches are meant to be split into separate words / 开关要拆成单独的参数
-    sbatch "${RES[@]}" --job-name="p2r2_${NAME}" \
+    sbatch "${RES[@]}" --job-name="p2r2_${NAME}${OUT_SUFFIX:-}" \
         cluster/step1_2_react.sbatch --backend vllm $(p2_switches "$CFG") "${DATA[@]}" "${P2_COMMON[@]}" \
         --runs_dir runs/phase2_r2 \
-        --output "results/generation/phase2_r2/${NAME}.jsonl"
+        --output "results/generation/phase2_r2/${NAME}${OUT_SUFFIX:-}.jsonl" "${EXTRA_ARGS[@]}"
 done
 squeue -u "$USER"

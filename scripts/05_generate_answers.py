@@ -342,6 +342,13 @@ def parse_args():
         "--enforce_eager", action="store_true", help="vllm: no CUDA graphs (less memory) / vllm：不用 CUDA graph"
     )
     parser.add_argument(
+        "--vllm_swap_space",
+        type=float,
+        default=4,
+        help="vllm: CPU swap space per GPU in GiB (vLLM default 4; ReAct does not need it) / "
+        "vllm：每块 GPU 的 CPU swap 空间（GiB，vLLM 默认 4；ReAct 用不到）",
+    )
+    parser.add_argument(
         "--prefix_caching",
         action="store_true",
         help="vllm: reuse shared prompt starts; fails on RTX 2080 Ti / vllm：复用相同的 prompt 开头；2080 Ti 上失败",
@@ -958,6 +965,7 @@ def main():
             enforce_eager=args.enforce_eager,
             prefix_caching=args.prefix_caching,
             seed=args.seed,
+            swap_space=args.vllm_swap_space,
         )
         logger.info("vLLM ready, tensor parallel over %d GPU(s)", tp)
     else:

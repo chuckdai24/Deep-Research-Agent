@@ -45,6 +45,7 @@ class VLLMReader:
         enforce_eager=False,
         prefix_caching=False,
         seed=config.SEED,
+        swap_space=4,
     ):
         """
         Load the model with vLLM.
@@ -56,6 +57,11 @@ class VLLMReader:
             GPU 数量；每一层都分到这些 GPU 上，所以它们同时计算（不像 llm.LLM 的 device_map="auto"，一块卡要等另一块）。
         enforce_eager: no CUDA graphs: starts faster and uses less memory, generates more slowly.
             不用 CUDA graph：启动更快、占显存更少，但生成更慢。
+        swap_space: CPU memory (GiB per GPU) that vLLM reserves to move requests out of GPU memory when it runs
+            short; 4 is vLLM's default. ReAct sends one request at a time, which never needs it, so 0 saves
+            CPU memory (2 GPUs x 4 GiB).
+            vLLM 在显存不够时把请求挪到 CPU 内存所预留的空间（每块 GPU 多少 GiB）；4 是 vLLM 的默认值。ReAct 一次只发
+            一个请求，用不到它，所以设为 0 可省下 CPU 内存（2 块 GPU x 4 GiB）。
         """
         # With tensor_parallel_size > 1, vLLM starts a worker process per extra GPU. By default it may "fork"
         # (copy this process), which breaks once CUDA has been touched here, e.g. by set_seed in script 05:
@@ -77,6 +83,7 @@ class VLLMReader:
             enforce_eager=enforce_eager,
             enable_prefix_caching=prefix_caching,
             seed=seed,
+            swap_space=swap_space,
         )
         self.tokenizer = self.engine.get_tokenizer()
         # Token counts of the last generate call, as in llm.LLM.   最近一次 generate 的 token 数，与 llm.LLM 相同。
