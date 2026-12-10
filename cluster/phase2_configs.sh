@@ -93,8 +93,8 @@ p2_switches() {
         rerank_topk5)        echo "$P2_RERANK --topk 5" ;;
         rerank_topk5_skip)   echo "$P2_RERANK --topk 5 --skip_seen passage" ;;
         rerank_topk10)       echo "$P2_RERANK --topk 10" ;;
-        fusion)              echo "--bm25_index $TRQA_BM25_INDEX" ;;
-        rerank_fusion)       echo "$P2_RERANK --bm25_index $TRQA_BM25_INDEX" ;;
+        fusion)              echo "--bm25_index $TRQA_BM25_INDEX --anserini_jar $TRQA_ANSERINI_JAR" ;;
+        rerank_fusion)       echo "$P2_RERANK --bm25_index $TRQA_BM25_INDEX --anserini_jar $TRQA_ANSERINI_JAR" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }

@@ -204,9 +204,14 @@ def parse_args():
         "--bm25_index",
         default=None,
         help="react: official BM25 Lucene index; every Search fuses the BM25 and dense top --eval_k with RRF "
-        "(Phase 2 rank fusion; needs Pyserini 2.0.0 and Java 21); default: dense only (official) "
+        "(Phase 2 rank fusion; needs --anserini_jar, pyjnius and Java 21); default: dense only (official) "
         "/ ReAct：官方 BM25 Lucene 索引；每次 Search 用 RRF 合并 BM25 和稠密检索的前 --eval_k 个（Phase 2 排名融合；"
-        "需要 Pyserini 2.0.0 和 Java 21）；默认只用稠密检索（官方）",
+        "需要 --anserini_jar、pyjnius 和 Java 21）；默认只用稠密检索（官方）",
+    )
+    parser.add_argument(
+        "--anserini_jar",
+        default=None,
+        help="react with --bm25_index: Anserini 2.0.0 fat jar / ReAct 用 --bm25_index 时：Anserini 2.0.0 fat jar",
     )
     parser.add_argument(
         "--rrf_k",
@@ -415,6 +420,8 @@ def parse_args():
         parser.error("--reranker is only used by --method react")
     if args.bm25_index and args.method != "react":
         parser.error("--bm25_index is only used by --method react")
+    if args.bm25_index and not args.anserini_jar:
+        parser.error("--bm25_index needs --anserini_jar")
     return args
 
 
@@ -613,11 +620,11 @@ def make_react(args, llm, logger):
         )
     sparse = None
     if args.bm25_index:
-        # Phase 2 rank fusion: BM25 through Pyserini (Java, in this process).
-        # Phase 2 排名融合：通过 Pyserini 用 BM25（Java，在本进程里运行）。
+        # Phase 2 rank fusion: BM25 with Anserini (Java, in this process, through pyjnius).
+        # Phase 2 排名融合：用 Anserini 做 BM25（Java，通过 pyjnius 在本进程里运行）。
         from dra.retrieval.bm25 import BM25Retriever
 
-        sparse = BM25Retriever(args.bm25_index)
+        sparse = BM25Retriever(args.bm25_index, args.anserini_jar)
         logger.info("BM25 index %s (k1 %.2f, b %.2f), RRF k %d", args.bm25_index, sparse.k1, sparse.b, args.rrf_k)
     retriever = StepRetriever(
         dense,

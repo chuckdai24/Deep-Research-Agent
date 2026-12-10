@@ -1,14 +1,18 @@
 """
-BM25 retrieval for rank fusion (Phase 2): the official BM25 index of the partial corpus, searched through Pyserini.
-排名融合用的 BM25 检索（Phase 2）：partial 语料的官方 BM25 索引，通过 Pyserini 检索。
+BM25 retrieval for rank fusion (Phase 2): the official BM25 index of the partial corpus, searched with Anserini.
+排名融合用的 BM25 检索（Phase 2）：partial 语料的官方 BM25 索引，用 Anserini 检索。
 
 Same settings as the official BM25Retriever (c5_task_evaluation/src/retrieval_models_local.py, line 437):
-LuceneSearcher on the index, BM25 with k1 = 0.9 and b = 0.4 (scripts/simulate_fusion.py uses the same values).
-The index was built with Lucene 10.4.0, so Pyserini 2.0.0 (Anserini 2.0.0) and Java 21 are needed; older
-Pyserini versions cannot read it. Pyserini is imported only when a BM25Retriever is made, so nothing else needs it.
-与官方 BM25Retriever（retrieval_models_local.py 第 437 行）设置相同：在索引上用 LuceneSearcher，BM25 的 k1 = 0.9、
-b = 0.4（scripts/simulate_fusion.py 用的也是这两个值）。索引是用 Lucene 10.4.0 建的，所以需要 Pyserini 2.0.0
-（Anserini 2.0.0）和 Java 21；更早的 Pyserini 读不了。只有创建 BM25Retriever 时才导入 Pyserini，其他代码不依赖它。
+Pyserini's LuceneSearcher on the index, BM25 with k1 = 0.9 and b = 0.4 (scripts/simulate_fusion.py uses the same
+values). The index was built with Lucene 10.4.0, which only Anserini 2.0.0 (Java 21) can read. Pyserini 2.0.0
+wraps that Anserini but needs Python 3.12, and the vLLM venv has 3.10, so Anserini's SimpleSearcher (the Java
+class LuceneSearcher wraps) is called directly through pyjnius, from the Anserini 2.0.0 fat jar. pyjnius is
+imported only when a BM25Retriever is made, so nothing else needs it.
+与官方 BM25Retriever（retrieval_models_local.py 第 437 行）设置相同：在索引上用 Pyserini 的 LuceneSearcher，BM25 的
+k1 = 0.9、b = 0.4（scripts/simulate_fusion.py 用的也是这两个值）。索引是用 Lucene 10.4.0 建的，只有 Anserini 2.0.0
+（Java 21）能读。Pyserini 2.0.0 封装的就是这个 Anserini，但要求 Python 3.12，而 vLLM 的 venv 是 3.10，所以通过
+pyjnius 直接调用 Anserini 2.0.0 fat jar 里的 SimpleSearcher（LuceneSearcher 封装的那个 Java 类）。只有创建
+BM25Retriever 时才导入 pyjnius，其他代码不依赖它。
 """
 
 from collections import defaultdict
@@ -26,11 +30,23 @@ class BM25Retriever:
     官方 Lucene 索引上的 BM25：输入查询，输出段落 id。
     """
 
-    def __init__(self, index_path, k1=BM25_K1, b=BM25_B):
-        from pyserini.search.lucene import LuceneSearcher
+    def __init__(self, index_path, anserini_jar, k1=BM25_K1, b=BM25_B, java_heap="4g"):
+        """
+        anserini_jar: the Anserini 2.0.0 fat jar. The JVM starts on the first BM25Retriever of the process; its
+            class path and heap are fixed from then on. JAVA_HOME must point to Java 21.
+            Anserini 2.0.0 fat jar。进程里第一个 BM25Retriever 启动 JVM，之后类路径和堆大小就固定了。
+            JAVA_HOME 必须指向 Java 21。
+        """
+        import jnius_config
 
-        self.searcher = LuceneSearcher(str(index_path))
-        self.searcher.set_bm25(k1, b)
+        if not jnius_config.vm_running:
+            # Same JVM options as Pyserini (the vector module is used by Lucene 10).   与 Pyserini 相同的 JVM 选项。
+            jnius_config.add_options(f"-Xmx{java_heap}", "--add-modules=jdk.incubator.vector")
+            jnius_config.set_classpath(str(anserini_jar))
+        from jnius import autoclass
+
+        self.searcher = autoclass("io.anserini.search.SimpleSearcher")(str(index_path))
+        self.searcher.set_bm25(float(k1), float(b))
         self.k1, self.b = k1, b
 
     def search(self, query, k):

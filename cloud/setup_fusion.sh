@@ -6,14 +6,14 @@
 #
 #     bash cloud/setup_fusion.sh
 #
-# 1. Java 21 (Pyserini 2.0.0 runs Anserini 2.0.0 / Lucene 10.4.0, which needs exactly Java 21).
-# 2. Pyserini 2.0.0 into the vLLM venv with --no-deps, so the pinned torch / transformers / vllm stay as they are;
-#    only pyjnius (Python <-> Java) is added. Pyserini's other dependencies are not needed for LuceneSearcher.
+# 1. Java 21 (Anserini 2.0.0 / Lucene 10.4.0 needs exactly Java 21).
+# 2. pyjnius (Python <-> Java) into the vLLM venv, and the Anserini 2.0.0 fat jar (171 MB, SHA-1 checked).
+#    Not Pyserini: Pyserini 2.0.0 needs Python 3.12, the venv has 3.10 (see src/dra/retrieval/bm25.py).
 # 3. The official BM25 index of the partial corpus (4.8 GB), same pinned revision as the Contriever index.
 # 4. A test search.
-# 1. Java 21（Pyserini 2.0.0 用的是 Anserini 2.0.0 / Lucene 10.4.0，必须是 Java 21）。
-# 2. 用 --no-deps 把 Pyserini 2.0.0 装进 vLLM 的 venv，锁定的 torch / transformers / vllm 都不变；只另装 pyjnius
-#    （Python 和 Java 之间的桥）。LuceneSearcher 用不到 Pyserini 的其他依赖。
+# 1. Java 21（Anserini 2.0.0 / Lucene 10.4.0 必须用 Java 21）。
+# 2. 把 pyjnius（Python 和 Java 之间的桥）装进 vLLM 的 venv，并下载 Anserini 2.0.0 fat jar（171 MB，核对 SHA-1）。
+#    不用 Pyserini：Pyserini 2.0.0 要求 Python 3.12，venv 是 3.10（见 src/dra/retrieval/bm25.py）。
 # 3. partial 语料的官方 BM25 索引（4.8 GB），与 Contriever 索引固定同一版本。
 # 4. 试检索一次。
 
@@ -31,10 +31,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/env_autodl.sh"
 echo "JAVA_HOME=$JAVA_HOME"
 java -version
 
-echo "==== 2. Pyserini 2.0.0 (no dependencies) + pyjnius"
-pip install --no-deps "pyserini==2.0.0"
+echo "==== 2. pyjnius + Anserini 2.0.0 fat jar"
 pip install pyjnius
-pip check || true   # shows what Pyserini would like; only the vLLM pins matter / 只看 vLLM 的锁定版本是否完好
+JAR_SHA1=0fd8b867c4253e19aea5c5d8b15f82a58af11e8e
+if ! echo "$JAR_SHA1  $TRQA_ANSERINI_JAR" | sha1sum -c --quiet 2> /dev/null; then
+    mkdir -p "$(dirname "$TRQA_ANSERINI_JAR")"
+    # Maven Central, or the Aliyun mirror if Central is not reachable.   Maven 中央仓库，连不上就用阿里云镜像。
+    JAR_PATH=io/anserini/anserini/2.0.0/anserini-2.0.0-fatjar.jar
+    wget -O "$TRQA_ANSERINI_JAR" "https://repo1.maven.org/maven2/$JAR_PATH" \
+        || wget -O "$TRQA_ANSERINI_JAR" "https://maven.aliyun.com/repository/public/$JAR_PATH"
+    echo "$JAR_SHA1  $TRQA_ANSERINI_JAR" | sha1sum -c
+fi
 
 echo "==== 3. BM25 index"
 df -h "$MYDATA"
@@ -48,7 +55,7 @@ import os
 
 from dra.retrieval.bm25 import BM25Retriever
 
-bm25 = BM25Retriever(os.environ["TRQA_BM25_INDEX"])
+bm25 = BM25Retriever(os.environ["TRQA_BM25_INDEX"], os.environ["TRQA_ANSERINI_JAR"])
 ids = bm25.search("Dr. Seuss children's books published in 1961", 5)
 print("top 5:", ids)
 assert ids, "BM25 returned nothing"

@@ -45,6 +45,8 @@ export TRQA_CONTRIEVER_INDEX="${TRQA_CONTRIEVER_INDEX:-$MYDATA/trqa_experiments/
 # Official BM25 index of the partial corpus (Lucene 10.4.0), for rank fusion; same pinned revision.
 # partial 语料的官方 BM25 索引（Lucene 10.4.0），排名融合用；固定同一版本。
 export TRQA_BM25_INDEX="${TRQA_BM25_INDEX:-$MYDATA/trqa_experiments/indices/wiki_partial/bm25_partial}"
+# Anserini 2.0.0 fat jar (Lucene 10.4.0), to search that index.   检索这个索引用的 Anserini 2.0.0 fat jar。
+export TRQA_ANSERINI_JAR="${TRQA_ANSERINI_JAR:-$MYDATA/anserini/anserini-2.0.0-fatjar.jar}"
 
 # Activate the venv if it exists (cluster/setup.sh creates it).
 # 如果 venv 已存在就激活（由 cluster/setup.sh 创建）。
