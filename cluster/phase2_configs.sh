@@ -26,6 +26,15 @@ P2_COMBOS=(rerank_skip rerank_topk5 rerank_topk5_skip rerank_topk10)
 # 不在 P2_ALL 里，运行时要写出名字。
 P2_FIXES=(compress_step_facts compress_cumulative_facts rerank_topk10_compress)
 
+# Round 4: rank fusion (group B3). 61% of the relevant entities are not in Contriever's top 1000 of any Search,
+# which re-ranking cannot reach; every Search also asks BM25 (official index, $TRQA_BM25_INDEX) for its top 1000
+# and fuses the two with RRF (k 60). fusion: compare with baseline; rerank_fusion: the reranker re-orders the fused
+# top 1000, compare with rerank. Not in P2_ALL: name them.
+# 第四轮：排名融合（组 B3）。61% 的相关实体不在任何一次 Search 的 Contriever 前 1000 里，重排够不到；每次 Search 再让
+# BM25（官方索引，$TRQA_BM25_INDEX）取前 1000，两者用 RRF（k 60）合并。fusion：和 baseline 比；rerank_fusion：
+# 重排器给融合后的前 1000 重排，和 rerank 比。不在 P2_ALL 里，运行时要写出名字。
+P2_FUSION=(fusion rerank_fusion)
+
 # Reranker switches, shared by rerank and the combinations (see the comment at "rerank)" below).
 # 重排器的开关，rerank 和各组合共用（说明见下面 "rerank)" 处的注释）。
 P2_RERANK="--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87 --corpus_in_memory"
@@ -84,6 +93,8 @@ p2_switches() {
         rerank_topk5)        echo "$P2_RERANK --topk 5" ;;
         rerank_topk5_skip)   echo "$P2_RERANK --topk 5 --skip_seen passage" ;;
         rerank_topk10)       echo "$P2_RERANK --topk 10" ;;
+        fusion)              echo "--bm25_index $TRQA_BM25_INDEX" ;;
+        rerank_fusion)       echo "$P2_RERANK --bm25_index $TRQA_BM25_INDEX" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }

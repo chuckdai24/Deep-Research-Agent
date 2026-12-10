@@ -1,0 +1,59 @@
+"""
+BM25 retrieval for rank fusion (Phase 2): the official BM25 index of the partial corpus, searched through Pyserini.
+排名融合用的 BM25 检索（Phase 2）：partial 语料的官方 BM25 索引，通过 Pyserini 检索。
+
+Same settings as the official BM25Retriever (c5_task_evaluation/src/retrieval_models_local.py, line 437):
+LuceneSearcher on the index, BM25 with k1 = 0.9 and b = 0.4 (scripts/simulate_fusion.py uses the same values).
+The index was built with Lucene 10.4.0, so Pyserini 2.0.0 (Anserini 2.0.0) and Java 21 are needed; older
+Pyserini versions cannot read it. Pyserini is imported only when a BM25Retriever is made, so nothing else needs it.
+与官方 BM25Retriever（retrieval_models_local.py 第 437 行）设置相同：在索引上用 LuceneSearcher，BM25 的 k1 = 0.9、
+b = 0.4（scripts/simulate_fusion.py 用的也是这两个值）。索引是用 Lucene 10.4.0 建的，所以需要 Pyserini 2.0.0
+（Anserini 2.0.0）和 Java 21；更早的 Pyserini 读不了。只有创建 BM25Retriever 时才导入 Pyserini，其他代码不依赖它。
+"""
+
+from collections import defaultdict
+
+BM25_K1 = 0.9
+BM25_B = 0.4
+# Reciprocal Rank Fusion constant (Cormack et al., SIGIR 2009), as in scripts/simulate_fusion.py.
+# 倒数排名融合的常数（Cormack 等，SIGIR 2009），与 scripts/simulate_fusion.py 相同。
+RRF_K = 60
+
+
+class BM25Retriever:
+    """
+    BM25 over the official Lucene index: query in, passage ids out.
+    官方 Lucene 索引上的 BM25：输入查询，输出段落 id。
+    """
+
+    def __init__(self, index_path, k1=BM25_K1, b=BM25_B):
+        from pyserini.search.lucene import LuceneSearcher
+
+        self.searcher = LuceneSearcher(str(index_path))
+        self.searcher.set_bm25(k1, b)
+        self.k1, self.b = k1, b
+
+    def search(self, query, k):
+        """The top k passage ids, best first (fewer if the query matches fewer).   前 k 个段落 id，最好的在前。"""
+        # One line, single spaces, as the offline simulation's topic file.
+        # 变成一行、单个空格，与离线模拟的 topic 文件相同。
+        query = " ".join((query or "").split())
+        if not query:
+            return []
+        return [hit.docid for hit in self.searcher.search(query, k)]
+
+
+def rrf(rankings, rrf_k=RRF_K, depth=None):
+    """
+    Reciprocal Rank Fusion: score(p) = sum over rankings of 1 / (rrf_k + rank of p), rank from 1, using the top
+    depth of each ranking (all if None). Returns [(passage id, score)], highest first; equal scores are ordered by
+    passage id, so the result does not depend on dict order (same as scripts/simulate_fusion.py).
+    倒数排名融合：score(p) = 对每个排序求和 1 / (rrf_k + p 的名次)，名次从 1 开始，用每个排序的前 depth 个（None =
+    全部）。返回 [(段落 id, 分数)]，分数从高到低；分数相同时按段落 id 排，结果不依赖字典顺序（与
+    scripts/simulate_fusion.py 相同）。
+    """
+    score = defaultdict(float)
+    for ids in rankings:
+        for rank, pid in enumerate(ids if depth is None else ids[:depth], start=1):
+            score[pid] += 1.0 / (rrf_k + rank)
+    return [(pid, score[pid]) for pid in sorted(score, key=lambda pid: (-score[pid], pid))]

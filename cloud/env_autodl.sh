@@ -33,6 +33,15 @@ export TRQA_HF_REVISION=a95f566b9247e92317182f761b3b8dc67852cf7b
 export TRQA_INDEX_FILE=indices/wiki_partial/contriever_partial/contriever_Flat.index
 export TRQA_INDEX_BYTES=18156063789
 export TRQA_CONTRIEVER_INDEX="${TRQA_CONTRIEVER_INDEX:-$MYDATA/trqa_experiments/$TRQA_INDEX_FILE}"
+# Official BM25 index of the partial corpus (Lucene 10.4.0), for rank fusion; same pinned revision.
+# partial 语料的官方 BM25 索引（Lucene 10.4.0），排名融合用；固定同一版本。
+export TRQA_BM25_INDEX="${TRQA_BM25_INDEX:-$MYDATA/trqa_experiments/indices/wiki_partial/bm25_partial}"
+# Java 21 for BM25 through Pyserini (installed by cloud/setup_fusion.sh); pyjnius finds it through JAVA_HOME.
+# 通过 Pyserini 用 BM25 需要的 Java 21（cloud/setup_fusion.sh 安装）；pyjnius 通过 JAVA_HOME 找到它。
+if [ -x /usr/lib/jvm/java-21-openjdk-amd64/bin/java ]; then
+    export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    export PATH="$JAVA_HOME/bin:$PATH"
+fi
 
 # The venv with the cluster's exact package versions (cloud/requirements-vllm.lock), on the system disk.
 # 与集群完全相同包版本的 venv（cloud/requirements-vllm.lock），放在系统盘。

@@ -42,6 +42,9 @@ export TRQA_HF_REPO=mahtaa/trqa_experiments
 export TRQA_HF_REVISION=a95f566b9247e92317182f761b3b8dc67852cf7b
 export TRQA_INDEX_FILE=indices/wiki_partial/contriever_partial/contriever_Flat.index
 export TRQA_CONTRIEVER_INDEX="${TRQA_CONTRIEVER_INDEX:-$MYDATA/trqa_experiments/$TRQA_INDEX_FILE}"
+# Official BM25 index of the partial corpus (Lucene 10.4.0), for rank fusion; same pinned revision.
+# partial 语料的官方 BM25 索引（Lucene 10.4.0），排名融合用；固定同一版本。
+export TRQA_BM25_INDEX="${TRQA_BM25_INDEX:-$MYDATA/trqa_experiments/indices/wiki_partial/bm25_partial}"
 
 # Activate the venv if it exists (cluster/setup.sh creates it).
 # 如果 venv 已存在就激活（由 cluster/setup.sh 创建）。

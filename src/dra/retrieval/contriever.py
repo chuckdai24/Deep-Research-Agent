@@ -20,6 +20,7 @@ from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
 
 from ..evaluation import entity_id
+from .bm25 import RRF_K, rrf
 from .reranker import passage_text
 
 
@@ -206,7 +207,17 @@ class StepRetriever:
     - 排序里存的是 (段落 id, 分数)，而不是完整的段落记录，因为评估只用到 id。
     """
 
-    def __init__(self, dense_retriever, corpus_reader, topk=3, eval_k=1000, reranker=None, rerank_depth=None):
+    def __init__(
+        self,
+        dense_retriever,
+        corpus_reader,
+        topk=3,
+        eval_k=1000,
+        reranker=None,
+        rerank_depth=None,
+        sparse=None,
+        rrf_k=RRF_K,
+    ):
         """
         reranker: Phase 2 experiment 1, a reranker.Reranker (or anything with score(query, texts) -> scores).
             The top rerank_depth dense results (default: all eval_k) are re-ordered by its scores before the top
@@ -214,6 +225,13 @@ class StepRetriever:
             Phase 2 实验 1，一个 reranker.Reranker（或任何有 score(query, texts) -> scores 的对象）。先按它的分数给
             稠密检索的前 rerank_depth 个结果（默认：全部 eval_k 个）重新排序，再取前 topk 个；更靠后的段落保持
             稠密检索的顺序。None = 官方的稠密检索排序。
+        sparse: Phase 2 rank fusion, a bm25.BM25Retriever (or anything with search(query, k) -> passage ids). The
+            top eval_k dense results and the top eval_k BM25 results are fused with Reciprocal Rank Fusion
+            (bm25.rrf, constant rrf_k) and the top eval_k of the fusion replace the dense ranking; a reranker then
+            re-orders the fused ranking. None = dense ranking only.
+            Phase 2 排名融合，一个 bm25.BM25Retriever（或任何有 search(query, k) -> 段落 id 的对象）。稠密检索的前
+            eval_k 个和 BM25 的前 eval_k 个用倒数排名融合（bm25.rrf，常数 rrf_k）合并，融合后的前 eval_k 个代替
+            稠密检索的排序；有重排器时再给融合后的排序重排。None = 只用稠密检索。
         """
         self.dense = dense_retriever
         self.corpus = corpus_reader
@@ -221,6 +239,14 @@ class StepRetriever:
         self.eval_k = eval_k
         self.reranker = reranker
         self.rerank_depth = eval_k if rerank_depth is None else rerank_depth
+        self.sparse = sparse
+        self.rrf_k = rrf_k
+        # Passage id -> index position, to put BM25 results (ids) next to the dense ones (positions); only with
+        # fusion (5.9 million entries).   段落 id -> 索引位置，把 BM25 的结果（id）和稠密检索的结果（位置）放在一起；
+        # 只在融合时建（590 万条）。
+        self.position_of = None
+        if sparse is not None:
+            self.position_of = {pid: pos for pos, pid in enumerate(dense_retriever.passage_ids)}
         if not 0 < self.rerank_depth <= eval_k:
             raise ValueError(f"rerank_depth must be between 1 and eval_k ({eval_k}), got {self.rerank_depth}")
         # Details of the last search_for_step with a reranker (ReAct adds them to its search_log): the dense ranks
@@ -251,7 +277,10 @@ class StepRetriever:
             (Phase 2, --skip_seen document); skipped the same way.
             不能再展示其任何段落的文档（段落 id 的 evaluation.entity_id；Phase 2，--skip_seen document）；同样跳过。
         """
+        self.last_info = {}
         hits = self.dense.search_positions([query], k=self.eval_k, batch_size=1)[0]
+        if self.sparse is not None:
+            hits = self._fuse(query, hits)
         texts = {}
         if self.reranker is not None:
             hits, texts = self._rerank(query, hits)
@@ -272,8 +301,43 @@ class StepRetriever:
             docs.append(doc)
         if self.reranker is not None:
             dense_rank = self.last_info.pop("_dense_rank")
-            self.last_info["dense_ranks"] = [dense_rank[d["id"]] for d in docs]
+            # Rank before re-ranking: in the dense ranking, or in the fused one with fusion.
+            # 重排之前的名次：稠密检索排序中的名次，融合时是融合排序中的名次。
+            key = "fused_ranks" if self.sparse is not None else "dense_ranks"
+            self.last_info[key] = [dense_rank[d["id"]] for d in docs]
+        if self.sparse is not None:
+            source = self.last_info.pop("_source_ranks")
+            # [dense rank, BM25 rank] of each shown passage (None = not in that top eval_k).
+            # 每个展示段落的 [稠密检索名次, BM25 名次]（None = 不在那个前 eval_k 里）。
+            self.last_info["source_ranks"] = [list(source[d["id"]]) for d in docs]
         return docs, ranked
+
+    def _fuse(self, query, hits):
+        """
+        Fuse the dense hits with BM25's top eval_k by RRF. Returns the top eval_k of the fusion as (position,
+        RRF score) pairs. BM25 ids that are not in the corpus file are left out and counted (there should be none:
+        the official BM25 and Contriever indices are built from the same corpus).
+        用 RRF 把稠密检索结果和 BM25 的前 eval_k 个合并。返回融合后的前 eval_k 个 (位置, RRF 分数)。不在语料文件里的
+        BM25 id 不要并计数（应该没有：官方 BM25 和 Contriever 索引来自同一份语料）。
+        """
+        start = time.perf_counter()
+        dense_ids = [self.dense.passage_ids[pos] for pos, _ in hits]
+        bm25_all = self.sparse.search(query, self.eval_k)
+        bm25_ids = [pid for pid in bm25_all if pid in self.position_of]
+        fused = rrf([dense_ids, bm25_ids], rrf_k=self.rrf_k)[: self.eval_k]
+        dense_rank = {pid: r for r, pid in enumerate(dense_ids, start=1)}
+        bm25_rank = {pid: r for r, pid in enumerate(bm25_ids, start=1)}
+        self.last_info.update(
+            {
+                "_source_ranks": {pid: (dense_rank.get(pid), bm25_rank.get(pid)) for pid, _ in fused},
+                "fusion_seconds": round(time.perf_counter() - start, 3),
+                # Passages of the fused top eval_k that the dense top eval_k does not have.
+                # 融合后的前 eval_k 个里，稠密检索前 eval_k 个没有的段落数。
+                "fusion_new_passages": sum(pid not in dense_rank for pid, _ in fused),
+                "bm25_unknown_ids": len(bm25_all) - len(bm25_ids),
+            }
+        )
+        return [(self.position_of[pid], score) for pid, score in fused]
 
     def _rerank(self, query, hits):
         """
@@ -299,10 +363,12 @@ class StepRetriever:
         if rest:
             shift = min(s for _, s in reranked) - 1.0 - rest[0][1]
             reranked += [(pos, score + shift) for pos, score in rest]
-        self.last_info = {
-            "_dense_rank": {self.dense.passage_ids[pos]: r for r, (pos, _) in enumerate(hits, start=1)},
-            "rerank_seconds": round(time.perf_counter() - start, 3),
-            # Of which reading the passages from the corpus.   其中从语料读段落用的秒数。
-            "rerank_read_seconds": round(read_seconds, 3),
-        }
+        self.last_info.update(
+            {
+                "_dense_rank": {self.dense.passage_ids[pos]: r for r, (pos, _) in enumerate(hits, start=1)},
+                "rerank_seconds": round(time.perf_counter() - start, 3),
+                # Of which reading the passages from the corpus.   其中从语料读段落用的秒数。
+                "rerank_read_seconds": round(read_seconds, 3),
+            }
+        )
         return reranked, records

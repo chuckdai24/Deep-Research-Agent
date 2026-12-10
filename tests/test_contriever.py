@@ -210,3 +210,82 @@ def test_step_retriever_without_reranker_has_no_info(index_path, tmp_path):
     retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=3)
     retriever.search_for_step("q")
     assert retriever.last_info == {}
+
+
+class FakeBM25:
+    """Fixed BM25 ranking per query; records the k asked for.   每个查询返回固定的 BM25 排序；记录要求的 k。"""
+
+    def __init__(self, rankings):
+        self.rankings = rankings
+        self.calls = []
+
+    def search(self, query, k):
+        self.calls.append((query, k))
+        return self.rankings[query][:k]
+
+
+def test_rrf_sums_reciprocal_ranks_and_breaks_ties_by_id():
+    from dra.retrieval.bm25 import rrf
+
+    fused = rrf([["b", "c"], ["a", "c"]], rrf_k=60)
+    # c: 1/62 + 1/62; a and b: 1/61 each, tie broken by id.   c 两边都有；a 和 b 各 1/61，按 id 排。
+    assert [pid for pid, _ in fused] == ["c", "a", "b"]
+    assert fused[0][1] == pytest.approx(2 / 62)
+    assert [pid for pid, _ in rrf([["b", "c"], ["a", "c"]], depth=1)] == ["a", "b"]
+
+
+def test_step_retriever_fuses_dense_and_bm25(index_path, tmp_path):
+    # Phase 2 rank fusion: dense top 2 = b, c; BM25 top 2 = a, c. RRF: c first (in both), then a and b tie,
+    # a first by id. a was not in the dense top 2, so fusion brought in 1 new passage.
+    # Phase 2 排名融合：稠密前 2 = b、c；BM25 前 2 = a、c。RRF：c 第一（两边都有），a 和 b 同分，按 id a 在前。
+    # a 不在稠密前 2 里，所以融合新加了 1 个段落。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    bm25 = FakeBM25({"q": ["a-1", "c-1", "b-1"]})
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=2, eval_k=2, sparse=bm25)
+
+    docs, ranked = retriever.search_for_step("q")
+
+    assert bm25.calls == [("q", 2)]
+    assert [d["id"] for d in docs] == ["c-1", "a-1"]
+    assert [pid for pid, _ in ranked] == ["c-1", "a-1"]
+    assert ranked[0][1] == pytest.approx(2 / 62)
+    info = retriever.last_info
+    assert info["source_ranks"] == [[2, 2], [None, 1]]
+    assert info["fusion_new_passages"] == 1
+    assert info["bm25_unknown_ids"] == 0
+    assert "fusion_seconds" in info and "_source_ranks" not in info
+
+
+def test_step_retriever_fusion_drops_unknown_bm25_ids(index_path, tmp_path):
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    bm25 = FakeBM25({"q": ["zz-9", "a-1"]})
+    retriever = StepRetriever(dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=3, sparse=bm25)
+
+    _, ranked = retriever.search_for_step("q")
+
+    assert "zz-9" not in [pid for pid, _ in ranked]
+    assert retriever.last_info["bm25_unknown_ids"] == 1
+
+
+def test_step_retriever_reranks_the_fused_ranking(index_path, tmp_path):
+    # With fusion and a reranker, the reranker re-orders the fused ranking (c, a); the rank before re-ranking is
+    # logged as fused_ranks, not dense_ranks.
+    # 同时融合和重排时，重排器给融合后的排序（c、a）重排；重排前的名次记为 fused_ranks，而不是 dense_ranks。
+    write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
+    dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))
+    bm25 = FakeBM25({"q": ["a-1", "c-1"]})
+    reranker = FakeReranker({"C-1: text of c-1": 0.1, "A-1: text of a-1": 0.9})
+    retriever = StepRetriever(
+        dense, CorpusReader(tmp_path / "corpus.jsonl"), topk=1, eval_k=2, reranker=reranker, sparse=bm25
+    )
+
+    docs, ranked = retriever.search_for_step("q")
+
+    assert reranker.calls == [("q", ["C-1: text of c-1", "A-1: text of a-1"])]
+    assert [d["id"] for d in docs] == ["a-1"]
+    assert ranked == [("a-1", 0.9), ("c-1", 0.1)]
+    assert retriever.last_info["fused_ranks"] == [2]
+    assert "dense_ranks" not in retriever.last_info
+    assert retriever.last_info["source_ranks"] == [[None, 1]]

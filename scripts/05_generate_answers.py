@@ -201,6 +201,20 @@ def parse_args():
         "/ ReAct 用 --reranker 时：每次 Search 重排多少个稠密检索结果（最多 --eval_k）",
     )
     parser.add_argument(
+        "--bm25_index",
+        default=None,
+        help="react: official BM25 Lucene index; every Search fuses the BM25 and dense top --eval_k with RRF "
+        "(Phase 2 rank fusion; needs Pyserini 2.0.0 and Java 21); default: dense only (official) "
+        "/ ReAct：官方 BM25 Lucene 索引；每次 Search 用 RRF 合并 BM25 和稠密检索的前 --eval_k 个（Phase 2 排名融合；"
+        "需要 Pyserini 2.0.0 和 Java 21）；默认只用稠密检索（官方）",
+    )
+    parser.add_argument(
+        "--rrf_k",
+        type=int,
+        default=60,
+        help="react with --bm25_index: RRF constant / ReAct 用 --bm25_index 时：RRF 常数",
+    )
+    parser.add_argument(
         "--faiss_threads",
         type=int,
         default=None,
@@ -399,6 +413,8 @@ def parse_args():
         args.topk = config.READER_TOPK if args.method in ("single_retrieval", "oracle_single") else config.REACT_TOPK
     if args.reranker and args.method != "react":
         parser.error("--reranker is only used by --method react")
+    if args.bm25_index and args.method != "react":
+        parser.error("--bm25_index is only used by --method react")
     return args
 
 
@@ -595,8 +611,23 @@ def make_react(args, llm, logger):
             reranker.max_length,
             reranker.batch_size,
         )
+    sparse = None
+    if args.bm25_index:
+        # Phase 2 rank fusion: BM25 through Pyserini (Java, in this process).
+        # Phase 2 排名融合：通过 Pyserini 用 BM25（Java，在本进程里运行）。
+        from dra.retrieval.bm25 import BM25Retriever
+
+        sparse = BM25Retriever(args.bm25_index)
+        logger.info("BM25 index %s (k1 %.2f, b %.2f), RRF k %d", args.bm25_index, sparse.k1, sparse.b, args.rrf_k)
     retriever = StepRetriever(
-        dense, corpus, topk=args.topk, eval_k=args.eval_k, reranker=reranker, rerank_depth=args.rerank_depth
+        dense,
+        corpus,
+        topk=args.topk,
+        eval_k=args.eval_k,
+        reranker=reranker,
+        rerank_depth=args.rerank_depth,
+        sparse=sparse,
+        rrf_k=args.rrf_k,
     )
     react = build_react(args, llm, retriever)
     logger.info(
@@ -907,6 +938,18 @@ def summarize(records, method, tolerances):
             reads = [x["rerank_read_seconds"] for r in records for x in r["search_log"] if "rerank_read_seconds" in x]
             if reads:
                 summary["mean_rerank_read_seconds_per_search"] = sum(reads) / len(reads)
+        # Rank fusion: time, and passages per Search that BM25 adds to the dense top eval_k.
+        # 排名融合：用时，以及每次 Search 中 BM25 给稠密检索前 eval_k 个新加的段落数。
+        fused = [x for r in records for x in r.get("search_log", []) if "fusion_seconds" in x]
+        if fused:
+            summary["mean_fusion_seconds_per_search"] = sum(x["fusion_seconds"] for x in fused) / len(fused)
+            summary["mean_fusion_new_passages_per_search"] = sum(x["fusion_new_passages"] for x in fused) / len(fused)
+            shown = [sr for x in fused for sr in x.get("source_ranks", [])]
+            if shown:
+                # Shown passages that only BM25 found (not in the dense top eval_k), in %.
+                # 只有 BM25 找到的展示段落（不在稠密检索前 eval_k 里）占的百分比。
+                summary["shown_from_bm25_only"] = 100 * sum(d is None for d, _ in shown) / len(shown)
+            summary["bm25_unknown_ids"] = sum(x["bm25_unknown_ids"] for x in fused)
         # Entity recall of the merged ranking in %, questions without it counted as 0 (as in the official code).
         # 合并排序的实体召回（%），没有的题按 0 算（与官方一致）。
         for key in [f"entity_recall@{k}" for k in config.RECALL_KS] + ["entity_recall"]:
