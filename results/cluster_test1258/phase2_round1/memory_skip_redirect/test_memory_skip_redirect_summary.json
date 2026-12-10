@@ -1,0 +1,31 @@
+{
+  "num_queries": 1258,
+  "exact_match": 4.213036565977743,
+  "soft_match": {
+    "1.0": 9.538950715421304,
+    "5.0": 13.593004769475357,
+    "10.0": 13.990461049284578,
+    "20.0": 15.182829888712241,
+    "50.0": 19.554848966613672,
+    "90.0": 29.88871224165342
+  },
+  "seconds_per_question": 13.60187599364071,
+  "forced_finish": 3,
+  "mean_num_searches": 2.616852146263911,
+  "mean_llm_calls": 4.836248012718601,
+  "mean_search_seconds": 2.0997456279809277,
+  "mean_llm_seconds": 11.490763116057234,
+  "finish_reasons": {
+    "model": 1255,
+    "max_iter": 2,
+    "controller": 1
+  },
+  "mean_redirects": 0.006359300476947536,
+  "redirect_successes": 7,
+  "searches_without_new_entity": 4.647630619684082,
+  "entity_recall@3": 0.9595958213013391,
+  "entity_recall@10": 2.756110406185532,
+  "entity_recall@100": 11.640006550940363,
+  "entity_recall@1000": 34.04032456248578,
+  "entity_recall": 40.30398293442359
+}

@@ -1,0 +1,144 @@
+Backend: vllm (/vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/venv-vllm/bin/python)
+Node: cn47
+0, NVIDIA GeForce RTX 2080 Ti, 11264 MiB
+1, NVIDIA GeForce RTX 2080 Ti, 11264 MiB
+2026-12-07 10:41:43 INFO 05_generate_answers: Log file: /home/chengzhidai/group18-project/results/logs/05_generate_answers_20261207-104143_job12647063.log
+2026-12-07 10:41:43 INFO 05_generate_answers: Arguments:
+2026-12-07 10:41:43 INFO 05_generate_answers:   backend = vllm
+2026-12-07 10:41:43 INFO 05_generate_answers:   controller = redirect
+2026-12-07 10:41:43 INFO 05_generate_answers:   corpus_path = /vol/csedu-nobackup/course/I00041_informationretrieval/shared/trqa/data/shared/corpus_wikipedia_en-20251001_rewritten_partial.jsonl
+2026-12-07 10:41:43 INFO 05_generate_answers:   dtype = float16
+2026-12-07 10:41:43 INFO 05_generate_answers:   enforce_eager = False
+2026-12-07 10:41:43 INFO 05_generate_answers:   eval_k = 1000
+2026-12-07 10:41:43 INFO 05_generate_answers:   faiss_threads = None
+2026-12-07 10:41:43 INFO 05_generate_answers:   gpu_memory_utilization = 0.9
+2026-12-07 10:41:43 INFO 05_generate_answers:   index_path = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/trqa_experiments/indices/wiki_partial/contriever_partial/contriever_Flat.index
+2026-12-07 10:41:43 INFO 05_generate_answers:   limit = None
+2026-12-07 10:41:43 INFO 05_generate_answers:   log_every = 50
+2026-12-07 10:41:43 INFO 05_generate_answers:   max_iter = 20
+2026-12-07 10:41:43 INFO 05_generate_answers:   max_model_len = 12800
+2026-12-07 10:41:43 INFO 05_generate_answers:   max_new_tokens = 1024
+2026-12-07 10:41:43 INFO 05_generate_answers:   memory = True
+2026-12-07 10:41:43 INFO 05_generate_answers:   method = react
+2026-12-07 10:41:43 INFO 05_generate_answers:   model = Qwen/Qwen2.5-7B-Instruct
+2026-12-07 10:41:43 INFO 05_generate_answers:   offsets_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/corpus_line_offsets_official.npy
+2026-12-07 10:41:43 INFO 05_generate_answers:   output = results/generation/phase2/test_memory_skip_redirect.jsonl
+2026-12-07 10:41:43 INFO 05_generate_answers:   passage_ids_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/passage_ids_official.txt
+2026-12-07 10:41:43 INFO 05_generate_answers:   prefix_caching = False
+2026-12-07 10:41:43 INFO 05_generate_answers:   qrels = /home/chengzhidai/group18-project/external/total-recall-qa/dataset/TRQA/wiki2/test/trec_qrels_wiki2_test.txt
+2026-12-07 10:41:43 INFO 05_generate_answers:   queries = /home/chengzhidai/group18-project/external/total-recall-qa/dataset/TRQA/wiki2/test/queries_wiki2_test.jsonl
+2026-12-07 10:41:43 INFO 05_generate_answers:   retriever_model = facebook/contriever-msmarco
+2026-12-07 10:41:43 INFO 05_generate_answers:   run_file = /home/chengzhidai/group18-project/runs/contriever_wiki2_test.trec
+2026-12-07 10:41:43 INFO 05_generate_answers:   runs_dir = /home/chengzhidai/group18-project/runs
+2026-12-07 10:41:43 INFO 05_generate_answers:   seed = 42
+2026-12-07 10:41:43 INFO 05_generate_answers:   skip_seen = passage
+2026-12-07 10:41:43 INFO 05_generate_answers:   stagnation_k = 2
+2026-12-07 10:41:43 INFO 05_generate_answers:   temperature = 0.7
+2026-12-07 10:41:43 INFO 05_generate_answers:   tensor_parallel_size = None
+2026-12-07 10:41:43 INFO 05_generate_answers:   topk = 3
+2026-12-07 10:41:43 INFO 05_generate_answers:   vllm_batch_size = 64
+2026-12-07 10:41:44 INFO 05_generate_answers: Already in results/generation/phase2/test_memory_skip_redirect.jsonl: 1257, to do now: 1
+2026-12-07 10:41:48 INFO 05_generate_answers: Loading reader Qwen/Qwen2.5-7B-Instruct (float16, backend vllm)
+INFO 12-07 10:42:15 [__init__.py:241] Automatically detected platform cuda.
+INFO 12-07 10:42:40 [utils.py:326] non-default args: {'model': 'Qwen/Qwen2.5-7B-Instruct', 'dtype': 'float16', 'seed': 42, 'max_model_len': 12800, 'tensor_parallel_size': 2, 'enable_prefix_caching': False, 'disable_log_stats': True}
+INFO 12-07 10:43:13 [__init__.py:711] Resolved architecture: Qwen2ForCausalLM
+`torch_dtype` is deprecated! Use `dtype` instead!
+WARNING 12-07 10:43:13 [__init__.py:2819] Casting torch.bfloat16 to torch.float16.
+INFO 12-07 10:43:13 [__init__.py:1750] Using max model len 12800
+WARNING 12-07 10:43:13 [arg_utils.py:1770] Compute Capability < 8.0 is not supported by the V1 Engine. Falling back to V0. 
+INFO 12-07 10:43:25 [llm_engine.py:222] Initializing a V0 LLM engine (v0.10.1.1) with config: model='Qwen/Qwen2.5-7B-Instruct', speculative_config=None, tokenizer='Qwen/Qwen2.5-7B-Instruct', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, override_neuron_config={}, tokenizer_revision=None, trust_remote_code=False, dtype=torch.float16, max_seq_len=12800, download_dir=None, load_format=auto, tensor_parallel_size=2, pipeline_parallel_size=1, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, kv_cache_dtype=auto, device_config=cuda, decoding_config=DecodingConfig(backend='auto', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_backend=''), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None), seed=42, served_model_name=Qwen/Qwen2.5-7B-Instruct, enable_prefix_caching=False, chunked_prefill_enabled=False, use_async_output_proc=True, pooler_config=None, compilation_config={"level":0,"debug_dump_path":"","cache_dir":"","backend":"","custom_ops":[],"splitting_ops":null,"use_inductor":true,"compile_sizes":[],"inductor_compile_config":{"enable_auto_functionalized_v2":false},"inductor_passes":{},"cudagraph_mode":0,"use_cudagraph":true,"cudagraph_num_of_warmups":0,"cudagraph_capture_sizes":[256,248,240,232,224,216,208,200,192,184,176,168,160,152,144,136,128,120,112,104,96,88,80,72,64,56,48,40,32,24,16,8,4,2,1],"cudagraph_copy_inputs":false,"full_cuda_graph":false,"pass_config":{"enable_fusion":false,"enable_noop":false},"max_capture_size":256,"local_cache_dir":null}, use_cached_outputs=False, 
+WARNING 12-07 10:43:26 [multiproc_worker_utils.py:273] Reducing Torch parallelism from 12 threads to 1 to avoid unnecessary CPU contention. Set OMP_NUM_THREADS in the external environment to tune this value as needed.
+INFO 12-07 10:43:30 [cuda.py:384] Cannot use FlashAttention-2 backend for Volta and Turing GPUs.
+INFO 12-07 10:43:30 [cuda.py:433] Using XFormers backend.
+INFO 12-07 10:43:34 [__init__.py:241] Automatically detected platform cuda.
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:34 [multiproc_worker_utils.py:219] Worker ready; awaiting tasks
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:36 [cuda.py:384] Cannot use FlashAttention-2 backend for Volta and Turing GPUs.
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:36 [cuda.py:433] Using XFormers backend.
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:39 [__init__.py:1418] Found nccl from library libnccl.so.2
+INFO 12-07 10:43:39 [__init__.py:1418] Found nccl from library libnccl.so.2
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:39 [pynccl.py:70] vLLM is using nccl==2.26.2
+INFO 12-07 10:43:39 [pynccl.py:70] vLLM is using nccl==2.26.2
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:40 [custom_all_reduce.py:35] Skipping P2P check and trusting the driver's P2P report.
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m WARNING 12-07 10:43:40 [custom_all_reduce.py:147] Custom allreduce is disabled because your platform lacks GPU P2P capability or P2P test failed. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+INFO 12-07 10:43:40 [custom_all_reduce.py:35] Skipping P2P check and trusting the driver's P2P report.
+WARNING 12-07 10:43:40 [custom_all_reduce.py:147] Custom allreduce is disabled because your platform lacks GPU P2P capability or P2P test failed. To silence this warning, specify disable_custom_all_reduce=True explicitly.
+INFO 12-07 10:43:40 [shm_broadcast.py:289] vLLM message queue communication handle: Handle(local_reader_ranks=[1], buffer_handle=(1, 4194304, 6, 'psm_f5b4fa0a'), local_subscribe_addr='ipc:///tmp/a2596b07-9af6-4105-9a2d-ba7e873e25a8', remote_subscribe_addr=None, remote_addr_ipv6=False)
+INFO 12-07 10:43:40 [parallel_state.py:1134] rank 0 in world size 2 is assigned as DP rank 0, PP rank 0, TP rank 0, EP rank 0
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:40 [parallel_state.py:1134] rank 1 in world size 2 is assigned as DP rank 0, PP rank 0, TP rank 1, EP rank 1
+INFO 12-07 10:43:41 [model_runner.py:1080] Starting to load model Qwen/Qwen2.5-7B-Instruct...
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:41 [model_runner.py:1080] Starting to load model Qwen/Qwen2.5-7B-Instruct...
+INFO 12-07 10:43:44 [weight_utils.py:296] Using model weights format ['*.safetensors', '*.bin', '*.pt']
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:43:44 [weight_utils.py:296] Using model weights format ['*.safetensors', '*.bin', '*.pt']
+Loading safetensors checkpoint shards:   0% Completed | 0/4 [00:00<?, ?it/s]
+Loading safetensors checkpoint shards:  25% Completed | 1/4 [01:04<03:12, 64.00s/it]
+Loading safetensors checkpoint shards:  50% Completed | 2/4 [02:01<02:00, 60.46s/it]
+Loading safetensors checkpoint shards:  75% Completed | 3/4 [03:06<01:02, 62.21s/it]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [04:09<00:00, 62.46s/it]
+Loading safetensors checkpoint shards: 100% Completed | 4/4 [04:09<00:00, 62.28s/it]
+
+INFO 12-07 10:47:53 [default_loader.py:262] Loading weights took 249.18 seconds
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:47:54 [default_loader.py:262] Loading weights took 249.34 seconds
+INFO 12-07 10:47:54 [model_runner.py:1112] Model loading took 7.1217 GiB and 252.643585 seconds
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:47:54 [model_runner.py:1112] Model loading took 7.1217 GiB and 252.596676 seconds
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:48:56 [worker.py:295] Memory profiling takes 61.47 seconds
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:48:56 [worker.py:295] the current vLLM instance can use total_gpu_memory (10.57GiB) x gpu_memory_utilization (0.90) = 9.51GiB
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:48:56 [worker.py:295] model weights take 7.12GiB; non_torch_memory takes 0.12GiB; PyTorch activation peak memory takes 1.12GiB; the rest of the memory reserved for KV Cache is 1.15GiB.
+INFO 12-07 10:49:02 [worker.py:295] Memory profiling takes 67.61 seconds
+INFO 12-07 10:49:02 [worker.py:295] the current vLLM instance can use total_gpu_memory (10.57GiB) x gpu_memory_utilization (0.90) = 9.51GiB
+INFO 12-07 10:49:02 [worker.py:295] model weights take 7.12GiB; non_torch_memory takes 0.12GiB; PyTorch activation peak memory takes 1.47GiB; the rest of the memory reserved for KV Cache is 0.80GiB.
+INFO 12-07 10:49:02 [executor_base.py:114] # cuda blocks: 1861, # CPU blocks: 9362
+INFO 12-07 10:49:02 [executor_base.py:119] Maximum concurrency for 12800 tokens per request: 2.33x
+INFO 12-07 10:49:09 [model_runner.py:1383] Capturing cudagraphs for decoding. This may lead to unexpected consequences if the model is not static. To run the model in eager mode, set 'enforce_eager=True' or use '--enforce-eager' in the CLI. If out-of-memory error occurs during cudagraph capture, consider decreasing `gpu_memory_utilization` or switching to eager mode. You can also reduce the `max_num_seqs` as needed to decrease memory usage.
+[1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:49:09 [model_runner.py:1383] Capturing cudagraphs for decoding. This may lead to unexpected consequences if the model is not static. To run the model in eager mode, set 'enforce_eager=True' or use '--enforce-eager' in the CLI. If out-of-memory error occurs during cudagraph capture, consider decreasing `gpu_memory_utilization` or switching to eager mode. You can also reduce the `max_num_seqs` as needed to decrease memory usage.
+Capturing CUDA graph shapes:   0%|          | 0/35 [00:00<?, ?it/s]Capturing CUDA graph shapes:   3%|▎         | 1/35 [00:01<00:34,  1.00s/it]Capturing CUDA graph shapes:   6%|▌         | 2/35 [00:01<00:28,  1.17it/s]Capturing CUDA graph shapes:   9%|▊         | 3/35 [00:02<00:25,  1.27it/s]Capturing CUDA graph shapes:  11%|█▏        | 4/35 [00:03<00:24,  1.27it/s]Capturing CUDA graph shapes:  14%|█▍        | 5/35 [00:03<00:22,  1.33it/s]Capturing CUDA graph shapes:  17%|█▋        | 6/35 [00:04<00:21,  1.34it/s]Capturing CUDA graph shapes:  20%|██        | 7/35 [00:05<00:20,  1.38it/s]Capturing CUDA graph shapes:  23%|██▎       | 8/35 [00:06<00:19,  1.41it/s]Capturing CUDA graph shapes:  26%|██▌       | 9/35 [00:06<00:18,  1.44it/s]Capturing CUDA graph shapes:  29%|██▊       | 10/35 [00:07<00:17,  1.46it/s]Capturing CUDA graph shapes:  31%|███▏      | 11/35 [00:08<00:16,  1.45it/s]Capturing CUDA graph shapes:  34%|███▍      | 12/35 [00:08<00:15,  1.47it/s]Capturing CUDA graph shapes:  37%|███▋      | 13/35 [00:09<00:14,  1.49it/s]Capturing CUDA graph shapes:  40%|████      | 14/35 [00:10<00:14,  1.48it/s]Capturing CUDA graph shapes:  43%|████▎     | 15/35 [00:10<00:13,  1.50it/s]Capturing CUDA graph shapes:  46%|████▌     | 16/35 [00:11<00:12,  1.51it/s]Capturing CUDA graph shapes:  49%|████▊     | 17/35 [00:11<00:11,  1.53it/s]Capturing CUDA graph shapes:  51%|█████▏    | 18/35 [00:12<00:11,  1.54it/s]Capturing CUDA graph shapes:  54%|█████▍    | 19/35 [00:13<00:10,  1.55it/s]Capturing CUDA graph shapes:  57%|█████▋    | 20/35 [00:13<00:09,  1.57it/s]Capturing CUDA graph shapes:  60%|██████    | 21/35 [00:14<00:08,  1.58it/s]Capturing CUDA graph shapes:  63%|██████▎   | 22/35 [00:15<00:08,  1.58it/s]Capturing CUDA graph shapes:  66%|██████▌   | 23/35 [00:15<00:07,  1.59it/s]Capturing CUDA graph shapes:  69%|██████▊   | 24/35 [00:16<00:06,  1.59it/s]Capturing CUDA graph shapes:  71%|███████▏  | 25/35 [00:16<00:06,  1.60it/s]Capturing CUDA graph shapes:  74%|███████▍  | 26/35 [00:17<00:05,  1.61it/s]Capturing CUDA graph shapes:  77%|███████▋  | 27/35 [00:18<00:04,  1.60it/s]Capturing CUDA graph shapes:  80%|████████  | 28/35 [00:18<00:04,  1.61it/s]Capturing CUDA graph shapes:  83%|████████▎ | 29/35 [00:19<00:03,  1.58it/s]Capturing CUDA graph shapes:  86%|████████▌ | 30/35 [00:20<00:03,  1.60it/s]Capturing CUDA graph shapes:  89%|████████▊ | 31/35 [00:20<00:02,  1.57it/s]Capturing CUDA graph shapes:  91%|█████████▏| 32/35 [00:21<00:01,  1.60it/s]Capturing CUDA graph shapes:  94%|█████████▍| 33/35 [00:21<00:01,  1.63it/s]Capturing CUDA graph shapes:  97%|█████████▋| 34/35 [00:22<00:00,  1.65it/s][1;36m(VllmWorkerProcess pid=3154558)[0;0m INFO 12-07 10:49:32 [model_runner.py:1535] Graph capturing finished in 24 secs, took 0.21 GiB
+Capturing CUDA graph shapes: 100%|██████████| 35/35 [00:23<00:00,  1.29it/s]Capturing CUDA graph shapes: 100%|██████████| 35/35 [00:23<00:00,  1.48it/s]
+INFO 12-07 10:49:32 [model_runner.py:1535] Graph capturing finished in 24 secs, took 0.21 GiB
+INFO 12-07 10:49:32 [llm_engine.py:417] init engine (profile, create kv cache, warmup model) took 98.40 seconds
+INFO 12-07 10:49:33 [llm.py:298] Supported_tasks: ['generate']
+2026-12-07 10:49:33 INFO 05_generate_answers: vLLM ready, tensor parallel over 2 GPU(s)
+2026-12-07 10:49:51 INFO 05_generate_answers: Loading index /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/trqa_experiments/indices/wiki_partial/contriever_partial/contriever_Flat.index (FAISS threads: 12)
+2026-12-07 11:01:24 INFO 05_generate_answers: Index vectors: 5910177
+2026-12-07 11:01:27 INFO 05_generate_answers: ReAct switches: memory=True, skip_seen=passage, controller=redirect, stagnation_k=2
+generate:   0%|          | 0/1 [00:00<?, ?it/s]generate: 100%|██████████| 1/1 [00:29<00:00, 29.04s/it]2026-12-07 11:01:56 CRITICAL 05_generate_answers: Uncaught exception
+Traceback (most recent call last):
+  File "/home/chengzhidai/group18-project/scripts/05_generate_answers.py", line 763, in <module>
+    main()
+  File "/home/chengzhidai/group18-project/scripts/05_generate_answers.py", line 677, in main
+    with open(args.output, "a", encoding="utf-8") as f:
+OSError: [Errno 5] Input/output error
+INFO 12-07 11:02:00 [multiproc_worker_utils.py:120] Killing local vLLM worker processes
+generate: 100%|██████████| 1/1 [00:34<00:00, 34.92s/it]
+[rank0]:[W1207 11:02:05.857096607 ProcessGroupNCCL.cpp:1479] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+/usr/lib/python3.10/multiprocessing/resource_tracker.py:224: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+/usr/lib/python3.10/multiprocessing/resource_tracker.py:224: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+
+
+###############################################################################
+Science Cluster
+Job 12647063 for user 'chengzhidai'
+Finished at: Mon Dec  7 11:02:16 CET 2026
+
+Job details:
+============
+
+Name                : p2_test_memory_skip_redirect
+User                : chengzhidai
+Partition           : csedu
+Nodes               : cn47
+Cores               : 12
+State               : FAILED
+Submit              : 2026-12-07T10:38:18
+Start               : 2026-12-07T10:38:18
+End                 : 2026-12-07T11:02:16
+Reserved walltime   : 02:00:00
+Used walltime       : 00:23:58
+Used CPU time       : 00:04:24 (efficiency:  1.53%)
+% User (Computation): 62.14%
+% System (I/O)      : 37.86%
+Mem reserved        : 60G
+Max Mem used        : 19.99G (cn47)
+Max Disk Write      : 0.00  (cn47)
+Max Disk Read       : 81.92K (cn47)
+
