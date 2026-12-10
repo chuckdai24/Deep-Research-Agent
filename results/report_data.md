@@ -24,6 +24,8 @@ Official scoring (only `<answer>` / Finish). Sources: `results/cluster_test1258/
 
 ## 3. Bottleneck analysis of the ReAct baseline: where the relevant entities end up (test)
 
+Test qrels: 1258 questions, 11332 relevant entities, 9.01 per question (min 1, max 45).
+
 |  | baseline |
 |---|---|
 | official entity_recall@3 % | 1.10 |
@@ -35,7 +37,6 @@ Official scoring (only `<answer>` / Finish). Sources: `results/cluster_test1258/
 | not retrieved % | 58.89 |
 | retrieved, not shown % | 39.17 |
 | shown % | 1.94 |
-| relevant entities/q | 9.01 |
 | relevant entities shown/q | 0.12 |
 | precision of shown passages % | 1.57 |
 

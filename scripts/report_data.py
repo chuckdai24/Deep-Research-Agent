@@ -37,6 +37,8 @@ from analysis_tables import answer_type
 from bottleneck_table import bottleneck, load_qrels
 from compare_runs import mcnemar_exact
 
+from dra.evaluation import entity_id
+
 ROOT = Path(__file__).resolve().parent.parent
 TEST = ROOT / "results" / "cluster_test1258"
 DEV = ROOT / "results" / "autodl_dev400"
@@ -180,9 +182,17 @@ def section_phase1(out, test_runs):
 
 def section_bottleneck(out, test_runs, gold_test):
     out.append("## 3. Bottleneck analysis of the ReAct baseline: where the relevant entities end up (test)\n")
+    # Property of the question set, not of a run: distinct entities (passage id before the last "-") of the
+    # relevant passages of each test question in the qrels.
+    # 题集本身的属性，与运行无关：qrels 里每道 test 题相关段落的不同实体数（段落 id 最后一个 "-" 之前的部分）。
+    entities = [len({entity_id(p) for p in ids}) for ids in gold_test.values()]
+    out.append(
+        f"Test qrels: {len(entities)} questions, {sum(entities)} relevant entities, "
+        f"{sum(entities) / len(entities):.2f} per question (min {min(entities)}, max {max(entities)}).\n"
+    )
     names = [n for n in ["baseline", "oracle_react"] if n in test_runs]
     results = {n: bottleneck(test_runs[n], gold_test) for n in names}
-    keys = list(results[names[0]])
+    keys = [k for k in results[names[0]] if k != "relevant entities/q"]
     rows = [[k, *[str(results[n][k]) if k == "questions" else f2(results[n][k]) for n in names]] for k in keys]
     out.append(table(["", *names], rows))
     out.append(
