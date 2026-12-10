@@ -51,8 +51,10 @@ import time
 
 from ..evaluation import entity_id
 from ..prompts import (
+    COMPRESS_CUMULATIVE_FACTS_TEMPLATE,
     COMPRESS_CUMULATIVE_OBSERVATION,
     COMPRESS_CUMULATIVE_TEMPLATE,
+    COMPRESS_STEP_FACTS_TEMPLATE,
     COMPRESS_STEP_TEMPLATE,
     ORACLE_REACT_REMINDER,
     ORACLE_THOUGHT,
@@ -68,7 +70,7 @@ from ..prompts import (
 SKIP_SEEN = ("none", "passage", "document")
 CONTROLLERS = ("none", "redirect")
 MEMORY_FORMATS = ("v1", "v2")
-COMPRESS = ("none", "step", "cumulative")
+COMPRESS = ("none", "step", "step_facts", "cumulative", "cumulative_facts")
 
 # The forced answer writes at most this many tokens (official: 32), so its prompt must leave room for them.
 # 强制作答最多写这么多个 token（官方：32），所以它的 prompt 要给它们留出位置。
@@ -277,11 +279,18 @@ class ReAct:
     compress:      "none" (official); "step": after every Search one extra LLM call summarises its passages and
                    the summary replaces them in the Observation; "cumulative": the extra call merges the old
                    knowledge and the new passages into new knowledge, put at the end of every prompt
-                   ("Knowledge so far:"), and the Observation is only "Knowledge updated.". Lookup still works on
+                   ("Knowledge so far:"), and the Observation is only "Knowledge updated."; "step_facts": like
+                   "step", but the call lists the facts about the question's entities instead of summarising
+                   (prompts.COMPRESS_STEP_FACTS_TEMPLATE); "cumulative_facts": like "cumulative", with a fact
+                   list and no conclusions (prompts.COMPRESS_CUMULATIVE_FACTS_TEMPLATE). Lookup still works on
                    the original passages. Outputs are logged in self.compress_log.
                    "none"（官方）；"step"：每次 Search 之后多调用一次 LLM 总结这些段落，摘要代替 Observation 里的段落；
                    "cumulative"：多出的这次调用把旧知识和新段落合并成新的知识，放在每个 prompt 的末尾
-                   （"Knowledge so far:"），Observation 只写 "Knowledge updated."。Lookup 仍然查原始段落。
+                   （"Knowledge so far:"），Observation 只写 "Knowledge updated."；"step_facts"：和 "step" 一样，
+                   但这次调用列出与问题中实体有关的事实，而不是总结（prompts.COMPRESS_STEP_FACTS_TEMPLATE）；
+                   "cumulative_facts"：和 "cumulative" 一样，但知识是事实列表、不写结论
+                   （prompts.COMPRESS_CUMULATIVE_FACTS_TEMPLATE）。
+                   Lookup 仍然查原始段落。
                    输出记在 self.compress_log 里。
     max_prompt_tokens: if a round's prompt has more tokens than this (llm.count_tokens), the agent stops and
                    must answer (finish_reason "max_prompt"). None (default, official) = no check.
@@ -418,7 +427,7 @@ class ReAct:
                 text += format_memory_v2(self.question, self.memory_entries)
             else:
                 text += format_memory(self.memory_entries)
-        if self.compress == "cumulative":
+        if self.compress in ("cumulative", "cumulative_facts"):
             text += format_knowledge(self.knowledge)
         if redirect:
             text += redirect_text(self.stagnation_k)
@@ -435,21 +444,35 @@ class ReAct:
         --compress：对这次 Search 的段落（累积压缩时还有旧知识）多调用一次 LLM。返回去掉首尾空白的输出；
         这次调用记在 self.compress_log 里（不在 llm_outputs 里）。
         """
-        passages = format_passages(docs)
-        if self.compress == "step":
-            content = COMPRESS_STEP_TEMPLATE.format(question=self.question, passages=passages)
-        else:
-            content = COMPRESS_CUMULATIVE_TEMPLATE.format(
-                question=self.question, knowledge=self.knowledge, passages=passages
-            )
-        messages = [{"role": "system", "content": ""}, {"role": "user", "content": content}]
+        # With many passages (e.g. --topk 10 or more) the call may not fit in context_limit: passages are dropped from the
+        # end until it does (logged as passages_dropped).
+        # 段落很多时（例如 --topk 10 或更多），这次调用可能放不进 context_limit：从末尾去掉段落直到放得下（记为 passages_dropped）。
+        limit = None if self.context_limit is None else self.context_limit - self.compress_max_new_tokens
+        given = list(docs)
+        while True:
+            passages = format_passages(given)
+            if self.compress in ("step", "step_facts"):
+                template = COMPRESS_STEP_TEMPLATE if self.compress == "step" else COMPRESS_STEP_FACTS_TEMPLATE
+                content = template.format(question=self.question, passages=passages)
+            else:
+                template = (
+                    COMPRESS_CUMULATIVE_TEMPLATE
+                    if self.compress == "cumulative"
+                    else COMPRESS_CUMULATIVE_FACTS_TEMPLATE
+                )
+                content = template.format(question=self.question, knowledge=self.knowledge, passages=passages)
+            messages = [{"role": "system", "content": ""}, {"role": "user", "content": content}]
+            if len(given) <= 1 or not self._too_long(messages, limit):
+                break
+            given.pop()
         start = time.perf_counter()
         text = self.llm.generate(
             messages, max_new_tokens=self.compress_max_new_tokens, temperature=self.generation_temp
         )
         entry = {
             "step": iter_num,
-            "doc_ids": [d["id"] for d in docs],
+            "doc_ids": [d["id"] for d in given],
+            "passages_dropped": len(docs) - len(given),
             "output": text,
             "seconds": round(time.perf_counter() - start, 2),
         }
@@ -756,7 +779,7 @@ class ReAct:
                 # Phase 2，--compress：段落换成摘要（step），或合并进知识（cumulative）。输出为空时保留原来的知识。
                 if action_type == "search" and self.compress != "none" and docs:
                     summary = self._compress_passages(iter_num, docs)
-                    if self.compress == "step":
+                    if self.compress in ("step", "step_facts"):
                         obs = summary or "No relevant information."
                     else:
                         self.knowledge = summary or self.knowledge

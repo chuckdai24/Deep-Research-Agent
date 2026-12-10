@@ -104,6 +104,20 @@ Mention the document titles. Keep all names, numbers, dates and units exactly as
 If nothing is relevant, write "No relevant information."
 """
 
+# --compress step_facts: like step, but the call lists facts instead of judging relevance. The step template made
+# the model decide whether the passages answer the whole (aggregation) question: on dev it wrote "No relevant
+# information" in 13 of the 23 calls that had a relevant passage, often followed by the very facts it had found.
+# --compress step_facts：和 step 一样，但这次调用列出事实，而不是判断是否相关。step 模板让模型判断段落能否回答
+# 整道（聚合）题：dev 上 23 次含相关段落的调用里有 13 次写了 "No relevant information"，后面常常就是它找到的事实。
+COMPRESS_STEP_FACTS_TEMPLATE = """Question: {question}
+Passages:
+{passages}List every fact in these passages about the entities, titles or conditions in the question (names, titles,
+numbers, dates, places), one fact per line, starting each line with the document title in brackets.
+Include a fact even if it answers only part of the question. Keep all names, numbers, dates and units exactly
+as written. Do not answer the question and do not judge whether the information is enough.
+If no passage mentions anything from the question, write "No relevant information."
+"""
+
 # --compress cumulative: one extra LLM call after every Search; its output is the new knowledge, put at the end of
 # the prompt ("Knowledge so far:"); the Observation is only COMPRESS_CUMULATIVE_OBSERVATION.
 # --compress cumulative：每次 Search 之后多调用一次 LLM；它的输出就是新的知识，放在 prompt 末尾
@@ -116,6 +130,24 @@ add what is relevant to the question from the new passages, and remove nothing u
 Mention the document titles. Keep all names, numbers, dates and units exactly as written.
 """
 COMPRESS_CUMULATIVE_OBSERVATION = "Knowledge updated."
+
+# --compress cumulative_facts: like cumulative, but the knowledge is a fact list and must not contain conclusions.
+# With the cumulative template the model often wrote an answer into the knowledge (e.g. "the earliest year is
+# 2013" after one Search) and answered right away (289 of 400 dev questions after one Search); 127 of its 571
+# outputs also hit the 512-token limit (round 3 runs it with 1024).
+# --compress cumulative_facts：和 cumulative 一样，但知识是事实列表，不许写结论。用 cumulative 模板时，模型常把答案
+# 写进知识里（例如搜一次后写"最早是 2013 年"），然后马上作答（dev 上 400 题里 289 题只搜了一次）；571 次输出里
+# 还有 127 次到了 512 token 上限（第三轮用 1024）。
+COMPRESS_CUMULATIVE_FACTS_TEMPLATE = """Question: {question}
+Known facts:
+{knowledge}
+New passages:
+{passages}Update the known facts with the new passages. Keep every known fact. Add every fact in the new passages
+about the entities, titles or conditions in the question (names, titles, numbers, dates, places), one fact per
+line, starting each line with the document title in brackets. Include a fact even if it answers only part of the
+question. Keep all names, numbers, dates and units exactly as written. Do not answer the question, do not count
+or conclude, and do not judge whether the information is enough. Output only the list of facts.
+"""
 
 # Oracle (diagnostic): the first round, written for the model; Observation 1 holds all relevant passages.
 # Oracle（诊断）：替模型写好的第一轮；Observation 1 里是全部相关段落。

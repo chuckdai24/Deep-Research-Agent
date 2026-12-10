@@ -19,6 +19,7 @@ import pytest
 from dra import config
 from dra.methods.react import ReAct
 from dra.prompts import (
+    COMPRESS_STEP_FACTS_TEMPLATE,
     REACT_INSTRUCTION,
     REACT_MEMORY_LINE,
     REACT_MEMORY_LINE_V2,
@@ -402,6 +403,17 @@ def test_compress_step_replaces_the_passages_with_the_summary():
     assert pred == "3"
 
 
+def test_compress_step_facts_uses_the_fact_list_prompt():
+    outputs = [step(1, "Search[a]"), "[Title 1] fact.", step(2, "Finish[3]")]
+    react, prompts, _, pred = run(outputs, compress="step_facts")
+    # Same passages as step, but the fact-list instruction.   段落与 step 相同，但指令是列事实。
+    assert prompts[1].startswith("Question: How many?\nPassages:\nDoc 1 (Title: Title 1) text 1-1\n")
+    assert "List every fact in these passages" in prompts[1] and "Summarize the information" not in prompts[1]
+    assert "Observation 1: [Title 1] fact.\n" in prompts[2] and "text 1-1" not in prompts[2]
+    assert [c["output"] for c in react.compress_log] == ["[Title 1] fact."]
+    assert pred == "3"
+
+
 def test_compress_cumulative_keeps_one_knowledge_text_at_the_end():
     outputs = [step(1, "Search[a]"), "K1", step(2, "Search[c]"), "K2", step(3, "Finish[3]")]
     react, prompts, _, _ = run(outputs, compress="cumulative")
@@ -410,6 +422,30 @@ def test_compress_cumulative_keeps_one_knowledge_text_at_the_end():
     assert "Known information: K1\nNew passages:\nDoc 1 (Title: Title 6)" in prompts[3]
     assert prompts[4].endswith("Knowledge so far:\nK2\nThought 3:") and prompts[4].count("Knowledge so far:") == 1
     assert format_knowledge("") == ""
+
+
+def test_compress_cumulative_facts_uses_the_fact_list_prompt():
+    outputs = [step(1, "Search[a]"), "[Title 1] f1", step(2, "Search[c]"), "[Title 1] f1\n[Title 6] f6"]
+    outputs.append(step(3, "Finish[3]"))
+    react, prompts, _, _ = run(outputs, compress="cumulative_facts")
+    assert "Known facts:\n\nNew passages:\nDoc 1 (Title: Title 1)" in prompts[1]
+    assert "Do not answer the question" in prompts[1] and "Update the known information" not in prompts[1]
+    assert prompts[2].endswith("Observation 1: Knowledge updated.\nKnowledge so far:\n[Title 1] f1\nThought 2:")
+    assert "Known facts:\n[Title 1] f1\nNew passages:\nDoc 1 (Title: Title 6)" in prompts[3]
+    assert prompts[4].endswith("Knowledge so far:\n[Title 1] f1\n[Title 6] f6\nThought 3:")
+
+
+def test_compression_drops_passages_that_do_not_fit():
+    # FakeLLM counts characters as tokens; the limit leaves room for the first passage only.
+    # FakeLLM 把字符数当 token 数；上限只放得下第一个段落。
+    outputs = [step(1, "Search[a]"), "[Title 1] f", step(2, "Finish[3]")]
+    llm = FakeLLM(outputs)
+    react = ReAct(llm, FakeRetriever(), compress="step_facts", compress_max_new_tokens=0)
+    first_only = COMPRESS_STEP_FACTS_TEMPLATE.format(question="How many?", passages="Doc 1 (Title: Title 1) text 1-1\n")
+    react.context_limit = len(first_only)
+    react.inference("How many?")
+    assert llm.prompts[1] == first_only
+    assert react.compress_log[0]["doc_ids"] == ["1-1"] and react.compress_log[0]["passages_dropped"] == 2
 
 
 # ---------------------------------------------------------------------------

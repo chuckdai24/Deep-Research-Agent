@@ -36,10 +36,15 @@ from pathlib import Path
 from dra.evaluation import entity_id
 
 # Keyword rules for table D (rough; e.g. "0" counts as numeric).   表 D 的关键词规则（粗略，例如 "0" 算数字）。
-BROKEN = re.compile(r"Action|Search\[|Finish\[|Lookup\[|Thought", re.IGNORECASE)
+# broken: ReAct syntax copied into the answer ("Action 2:", "Search[...]"); case-sensitive, so that words such as
+# "action film" in an answer do not count.
+# broken：答案里混进了 ReAct 的格式（"Action 2:"、"Search[...]"）；区分大小写，答案里的 "action film" 之类不算。
+BROKEN = re.compile(r"\b(?:Thought|Action|Observation)\s*\d*\s*:|\b(?:Search|Lookup|Finish)\[")
+# abstain: the answer says that it cannot be determined.   abstain：答案说无法确定。
 ABSTAIN = re.compile(
-    r"insufficient|not enough|cannot|can't|unable|unknown|not (?:provided|available|specified|mentioned|found)"
-    r"|no (?:information|data)|it seems|not possible|n/a",
+    r"insufficient|not enough|incomplete|cannot|can't|could not|couldn't|unable|unknown|unclear"
+    r"|not (?:provided|available|specified|mentioned|found|possible|clear|determin)"
+    r"|no (?:specific )?(?:information|data)|it seems|impossible to|n/a",
     re.IGNORECASE,
 )
 PROMPT_BINS = [(0, 3000), (3000, 5000), (5000, 8000), (8000, None)]

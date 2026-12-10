@@ -48,7 +48,9 @@ ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）
                                        (--redirect_stop: then stop, as in phase2-v1)
                                        连续 --stagnation_k 次检索没有新文档就提醒
                                        （--redirect_stop：之后停止，同 phase2-v1）
-    --compress step|cumulative         LLM summaries instead of the passages / 用 LLM 摘要代替段落
+    --compress step|step_facts|cumulative
+                                       LLM summaries / fact lists instead of the passages
+                                       用 LLM 摘要或事实列表代替段落
     --max_prompt_tokens N              force the answer when a prompt is longer (round 2: 11000)
                                        prompt 超过 N 个 token 时强制作答（第二轮：11000）
     --save_prompts                     also write each question's last prompt (field final_prompt)
@@ -253,8 +255,9 @@ def parse_args():
         choices=COMPRESS,
         default="none",
         help="react: 'step' = each Search's passages replaced by an LLM summary; 'cumulative' = merged into one "
-        "knowledge text at the end of the prompt / ReAct：'step' = 每次 Search 的段落换成 LLM 摘要；"
-        "'cumulative' = 合并成一份知识放在 prompt 末尾",
+        "knowledge text at the end of the prompt; 'step_facts' = like step, but a list of facts instead of a "
+        "summary / ReAct：'step' = 每次 Search 的段落换成 LLM 摘要；'cumulative' = 合并成一份知识放在 prompt 末尾；"
+        "'step_facts' = 和 step 一样，但换成事实列表",
     )
     parser.add_argument(
         "--compress_max_new_tokens",

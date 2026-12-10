@@ -9,7 +9,22 @@ P2_ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_docu
 
 # Round 3: combinations on top of rerank (compare with rerank, not baseline). Not in P2_ALL: name them.
 # 第三轮：在 rerank 基础上的组合（和 rerank 比，不和 baseline 比）。不在 P2_ALL 里，运行时要写出名字。
-P2_COMBOS=(rerank_skip rerank_topk5 rerank_topk5_skip)
+P2_COMBOS=(rerank_skip rerank_topk5 rerank_topk5_skip rerank_topk10)
+
+# Round 3 controls for compression (group C). The round 2 prompts were flawed: step judged relevance against the
+# whole aggregation question and wrote "No relevant information" for passages that held part of the answer;
+# cumulative wrote conclusions into the knowledge (most questions answered after one Search) and 22% of its
+# outputs hit 512 tokens. *_facts = fact-list prompts (src/dra/prompts.py); compare with baseline and with the
+# round 2 version. rerank_topk10_compress: rerank + 10 passages per Search (a question needs about 9 relevant
+# entities) + the fact-list step compression, which keeps the 10 passages from making the prompt too long (topk10
+# alone forced 16 dev answers at the prompt limit); compare with rerank_topk10 and rerank. Not in P2_ALL: name them.
+# 第三轮压缩对照（组 C）。第二轮的 prompt 有缺陷：step 按整道聚合题判断相关性，把含有部分答案的段落也判成
+# "No relevant information"；cumulative 把结论写进知识里（多数题搜一次就作答），22% 的输出到了 512 token。
+# *_facts = 事实列表式 prompt（src/dra/prompts.py）；和 baseline 以及第二轮版本比。
+# rerank_topk10_compress：rerank + 每次 Search 10 个段落（一道题约需 9 个相关实体）+ 事实列表式逐步压缩，压缩让 10 个
+# 段落不至于把 prompt 撑得太长（单独 topk10 在 dev 上有 16 题因 prompt 上限被强制作答）；和 rerank_topk10、rerank 比。
+# 不在 P2_ALL 里，运行时要写出名字。
+P2_FIXES=(compress_step_facts compress_cumulative_facts rerank_topk10_compress)
 
 # Reranker switches, shared by rerank and the combinations (see the comment at "rerank)" below).
 # 重排器的开关，rerank 和各组合共用（说明见下面 "rerank)" 处的注释）。
@@ -57,6 +72,9 @@ p2_switches() {
         skip_document)       echo "--skip_seen document" ;;
         compress_step)       echo "--compress step" ;;
         compress_cumulative) echo "--compress cumulative" ;;
+        compress_step_facts) echo "--compress step_facts" ;;
+        compress_cumulative_facts) echo "--compress cumulative_facts --compress_max_new_tokens 1024" ;;
+        rerank_topk10_compress) echo "$P2_RERANK --topk 10 --compress step_facts --compress_max_new_tokens 1024" ;;
         oracle_react)        echo "--method oracle_react" ;;
         # Combinations: the reranker re-orders each Search's top 1000 first; skip then drops passages already
         # shown and topk sets how many of the rest are shown (StepRetriever.search_for_step).
@@ -65,6 +83,7 @@ p2_switches() {
         rerank_skip)         echo "$P2_RERANK --skip_seen passage" ;;
         rerank_topk5)        echo "$P2_RERANK --topk 5" ;;
         rerank_topk5_skip)   echo "$P2_RERANK --topk 5 --skip_seen passage" ;;
+        rerank_topk10)       echo "$P2_RERANK --topk 10" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }
