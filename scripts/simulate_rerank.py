@@ -73,7 +73,7 @@ def load_texts(corpus_path, wanted):
     return texts
 
 
-def recall_tables(steps, qrels, questions, ranking_of):
+def recall_tables(steps, qrels, questions, ranking_of, ks=KS):
     """
     Passage / entity recall of the union of the top k of every step of a question, mean over questions (%).
     每道题各步前 k 个的并集上的段落 / 实体召回，对题目取平均（%）。
@@ -82,7 +82,7 @@ def recall_tables(steps, qrels, questions, ranking_of):
     for qid, step, _query, ids in steps:
         per_q[qid].append(ranking_of(qid, step, ids))
     rows = {}
-    for k in KS:
+    for k in ks:
         p_sum = e_sum = 0.0
         for qid in questions:
             gold = qrels[qid]
