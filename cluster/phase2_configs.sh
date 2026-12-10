@@ -7,6 +7,14 @@
 P2_ALL=(baseline rerank topk5 topk10 memory_v2 controller skip_passage skip_document compress_step
     compress_cumulative oracle_react)
 
+# Round 3: combinations on top of rerank (compare with rerank, not baseline). Not in P2_ALL: name them.
+# 第三轮：在 rerank 基础上的组合（和 rerank 比，不和 baseline 比）。不在 P2_ALL 里，运行时要写出名字。
+P2_COMBOS=(rerank_skip rerank_topk5 rerank_topk5_skip)
+
+# Reranker switches, shared by rerank and the combinations (see the comment at "rerank)" below).
+# 重排器的开关，rerank 和各组合共用（说明见下面 "rerank)" 处的注释）。
+P2_RERANK="--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87 --corpus_in_memory"
+
 # The dev subset (400 validation questions, scripts/make_dev_subset.py).   dev 子集（400 道验证集题目）。
 P2_DEV=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
 
@@ -40,7 +48,7 @@ p2_switches() {
         # read from the cluster's network disk they took 25-55 s per Search (job 12677463).
         # --corpus_in_memory：每次 Search 的 1000 个段落从内存里的语料切出来（多占 3.8 GB）；从集群的网络盘读
         # 时每次 Search 要 25–55 秒（作业 12677463）。
-        rerank)              echo "--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87 --corpus_in_memory" ;;
+        rerank)              echo "$P2_RERANK" ;;
         topk5)               echo "--topk 5" ;;
         topk10)              echo "--topk 10" ;;
         memory_v2)           echo "--memory --memory_format v2" ;;
@@ -50,6 +58,13 @@ p2_switches() {
         compress_step)       echo "--compress step" ;;
         compress_cumulative) echo "--compress cumulative" ;;
         oracle_react)        echo "--method oracle_react" ;;
+        # Combinations: the reranker re-orders each Search's top 1000 first; skip then drops passages already
+        # shown and topk sets how many of the rest are shown (StepRetriever.search_for_step).
+        # 组合：先由重排器重排每次 Search 的 top 1000，再由 skip 去掉已展示过的段落，topk 决定展示剩下的前几个
+        # （StepRetriever.search_for_step）。
+        rerank_skip)         echo "$P2_RERANK --skip_seen passage" ;;
+        rerank_topk5)        echo "$P2_RERANK --topk 5" ;;
+        rerank_topk5_skip)   echo "$P2_RERANK --topk 5 --skip_seen passage" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }
