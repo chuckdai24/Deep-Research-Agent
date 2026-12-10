@@ -22,22 +22,22 @@ Source: `results/cluster_test1258/phase1/1_retrieval/retrieval_summary.json`.
 
 Official scoring (only `<answer>` / Finish). Sources: `results/cluster_test1258/phase1/2_single_retrieval_hf/single_retrieval.jsonl`, `results/cluster_test1258/phase1/2_single_retrieval_vllm/single_retrieval.jsonl`, `results/cluster_test1258/phase1/3_react_hf/react.jsonl`, `results/cluster_test1258/baseline/test_baseline.jsonl`.
 
-## 3. Bottleneck: where the relevant entities end up (test)
+## 3. Bottleneck analysis of the ReAct baseline: where the relevant entities end up (test)
 
-|  | baseline | rerank |
-|---|---|---|
-| official entity_recall@3 % | 1.10 | 3.50 |
-| official entity_recall@10 % | 2.87 | 7.64 |
-| official entity_recall@100 % | 11.69 | 21.99 |
-| official entity_recall@1000 % | 34.59 | 36.89 |
-| official entity_recall % | 41.11 | 39.12 |
-| questions | 1258 | 1258 |
-| not retrieved % | 58.89 | 60.88 |
-| retrieved, not shown % | 39.17 | 34.10 |
-| shown % | 1.94 | 5.01 |
-| relevant entities/q | 9.01 | 9.01 |
-| relevant entities shown/q | 0.12 | 0.33 |
-| precision of shown passages % | 1.57 | 4.77 |
+|  | baseline |
+|---|---|
+| official entity_recall@3 % | 1.10 |
+| official entity_recall@10 % | 2.87 |
+| official entity_recall@100 % | 11.69 |
+| official entity_recall@1000 % | 34.59 |
+| official entity_recall % | 41.11 |
+| questions | 1258 |
+| not retrieved % | 58.89 |
+| retrieved, not shown % | 39.17 |
+| shown % | 1.94 |
+| relevant entities/q | 9.01 |
+| relevant entities shown/q | 0.12 |
+| precision of shown passages % | 1.57 |
 
 Entity recall averaged over questions (official definition). retrieved = official entity_recall (all) of the merged ranking; shown = the same recall on the passages of the Search observations; oracle_react has no merged ranking, so retrieved = shown. Code: `scripts/bottleneck_table.py`.
 

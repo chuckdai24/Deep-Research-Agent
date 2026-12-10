@@ -179,8 +179,8 @@ def section_phase1(out, test_runs):
 
 
 def section_bottleneck(out, test_runs, gold_test):
-    out.append("## 3. Bottleneck: where the relevant entities end up (test)\n")
-    names = [n for n in ["baseline", "rerank", "rerank_topk10", "oracle_react"] if n in test_runs]
+    out.append("## 3. Bottleneck analysis of the ReAct baseline: where the relevant entities end up (test)\n")
+    names = [n for n in ["baseline", "oracle_react"] if n in test_runs]
     results = {n: bottleneck(test_runs[n], gold_test) for n in names}
     keys = list(results[names[0]])
     rows = [[k, *[str(results[n][k]) if k == "questions" else f2(results[n][k]) for n in names]] for k in keys]
