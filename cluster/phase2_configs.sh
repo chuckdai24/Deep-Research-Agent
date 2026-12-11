@@ -40,6 +40,12 @@ P2_FIXES=(compress_step_facts compress_cumulative_facts rerank_topk10_compress)
 # BM25（官方索引，$TRQA_BM25_INDEX）取前 1000，两者用 RRF（k 60）合并。fusion：和 baseline 比；rerank_fusion：
 # 重排器给融合后的前 1000 重排，和 rerank 比。不在 P2_ALL 里，运行时要写出名字。
 P2_FUSION=(fusion rerank_fusion)
+# rerank_topk10_compress_cumulative_fusion: rerank_topk10_compress_cumulative with rank fusion; rerank_fusion
+# raised R@100/R@1000 but hardly the top 3 shown per Search, so fusion is tried where 10 passages are shown.
+# Compare with rerank_topk10_compress_cumulative. Not in P2_ALL: name it.
+# rerank_topk10_compress_cumulative_fusion：在 rerank_topk10_compress_cumulative 上加排名融合；rerank_fusion
+# 提高了 R@100/R@1000，但几乎没提高每次 Search 展示的前 3 个，所以在展示 10 个段落的设置上再试融合。
+# 和 rerank_topk10_compress_cumulative 比。不在 P2_ALL 里，运行时要写出名字。
 
 # Reranker switches, shared by rerank and the combinations (see the comment at "rerank)" below).
 # 重排器的开关，rerank 和各组合共用（说明见下面 "rerank)" 处的注释）。
@@ -103,6 +109,9 @@ p2_switches() {
         rerank_topk10)       echo "$P2_RERANK --topk 10" ;;
         fusion)              echo "--bm25_index $TRQA_BM25_INDEX --anserini_jar $TRQA_ANSERINI_JAR" ;;
         rerank_fusion)       echo "$P2_RERANK --bm25_index $TRQA_BM25_INDEX --anserini_jar $TRQA_ANSERINI_JAR" ;;
+        rerank_topk10_compress_cumulative_fusion)
+            echo "$P2_RERANK --topk 10 --compress cumulative_facts --compress_max_new_tokens 1024" \
+                "--bm25_index $TRQA_BM25_INDEX --anserini_jar $TRQA_ANSERINI_JAR" ;;
         *) echo "unknown configuration: $1" >&2; return 1 ;;
     esac
 }
