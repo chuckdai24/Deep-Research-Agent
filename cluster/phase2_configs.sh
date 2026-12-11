@@ -25,6 +25,12 @@ P2_COMBOS=(rerank_skip rerank_topk5 rerank_topk5_skip rerank_topk10)
 # 段落不至于把 prompt 撑得太长（单独 topk10 在 dev 上有 16 题因 prompt 上限被强制作答）；和 rerank_topk10、rerank 比。
 # 不在 P2_ALL 里，运行时要写出名字。
 P2_FIXES=(compress_step_facts compress_cumulative_facts rerank_topk10_compress)
+# rerank_topk10_compress_cumulative: as rerank_topk10_compress, with the cumulative fact list instead of the
+# per-step one (compress_cumulative_facts did better than compress_step_facts on dev); compare with
+# rerank_topk10_compress and rerank. Not in P2_ALL: name it.
+# rerank_topk10_compress_cumulative：和 rerank_topk10_compress 一样，只是用累积事实列表代替逐步事实列表
+# （dev 上 compress_cumulative_facts 好于 compress_step_facts）；和 rerank_topk10_compress、rerank 比。
+# 不在 P2_ALL 里，运行时要写出名字。
 
 # Round 4: rank fusion (group B3). 61% of the relevant entities are not in Contriever's top 1000 of any Search,
 # which re-ranking cannot reach; every Search also asks BM25 (official index, $TRQA_BM25_INDEX) for its top 1000
@@ -84,6 +90,8 @@ p2_switches() {
         compress_step_facts) echo "--compress step_facts" ;;
         compress_cumulative_facts) echo "--compress cumulative_facts --compress_max_new_tokens 1024" ;;
         rerank_topk10_compress) echo "$P2_RERANK --topk 10 --compress step_facts --compress_max_new_tokens 1024" ;;
+        rerank_topk10_compress_cumulative)
+            echo "$P2_RERANK --topk 10 --compress cumulative_facts --compress_max_new_tokens 1024" ;;
         oracle_react)        echo "--method oracle_react" ;;
         # Combinations: the reranker re-orders each Search's top 1000 first; skip then drops passages already
         # shown and topk sets how many of the rest are shown (StepRetriever.search_for_step).
