@@ -1,0 +1,96 @@
+2026-12-10 19:29:42 INFO 05_generate_answers: Log file: /home/chengzhidai/group18-project/results/logs/05_generate_answers_20261210-192942_job12722316.log
+2026-12-10 19:29:42 INFO 05_generate_answers: Arguments:
+2026-12-10 19:29:42 INFO 05_generate_answers:   anserini_jar = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   backend = vllm
+2026-12-10 19:29:42 INFO 05_generate_answers:   bm25_index = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   compress = none
+2026-12-10 19:29:42 INFO 05_generate_answers:   compress_max_new_tokens = 512
+2026-12-10 19:29:42 INFO 05_generate_answers:   controller = none
+2026-12-10 19:29:42 INFO 05_generate_answers:   corpus_in_memory = False
+2026-12-10 19:29:42 INFO 05_generate_answers:   corpus_path = /vol/csedu-nobackup/course/I00041_informationretrieval/shared/trqa/data/shared/corpus_wikipedia_en-20251001_rewritten_partial.jsonl
+2026-12-10 19:29:42 INFO 05_generate_answers:   dtype = float16
+2026-12-10 19:29:42 INFO 05_generate_answers:   enforce_eager = False
+2026-12-10 19:29:42 INFO 05_generate_answers:   eval_k = 1000
+2026-12-10 19:29:42 INFO 05_generate_answers:   faiss_threads = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   gpu_memory_utilization = 0.9
+2026-12-10 19:29:42 INFO 05_generate_answers:   index_path = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/trqa_experiments/indices/wiki_partial/contriever_partial/contriever_Flat.index
+2026-12-10 19:29:42 INFO 05_generate_answers:   limit = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   log_every = 50
+2026-12-10 19:29:42 INFO 05_generate_answers:   max_iter = 20
+2026-12-10 19:29:42 INFO 05_generate_answers:   max_model_len = 12800
+2026-12-10 19:29:42 INFO 05_generate_answers:   max_new_tokens = 1024
+2026-12-10 19:29:42 INFO 05_generate_answers:   max_prompt_tokens = 11000
+2026-12-10 19:29:42 INFO 05_generate_answers:   memory = False
+2026-12-10 19:29:42 INFO 05_generate_answers:   memory_format = v1
+2026-12-10 19:29:42 INFO 05_generate_answers:   method = oracle_react
+2026-12-10 19:29:42 INFO 05_generate_answers:   model = Qwen/Qwen2.5-7B-Instruct
+2026-12-10 19:29:42 INFO 05_generate_answers:   offsets_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/corpus_line_offsets_official.npy
+2026-12-10 19:29:42 INFO 05_generate_answers:   oracle_max_passages = 50
+2026-12-10 19:29:42 INFO 05_generate_answers:   output = results/generation/phase2_r2/test_oracle_react.jsonl
+2026-12-10 19:29:42 INFO 05_generate_answers:   passage_ids_cache = /vol/csedu-nobackup/course/I00041_informationretrieval/users/chengzhidai/passage_ids_official.txt
+2026-12-10 19:29:42 INFO 05_generate_answers:   prefix_caching = False
+2026-12-10 19:29:42 INFO 05_generate_answers:   qrels = /home/chengzhidai/group18-project/external/total-recall-qa/dataset/TRQA/wiki2/test/trec_qrels_wiki2_test.txt
+2026-12-10 19:29:42 INFO 05_generate_answers:   queries = /home/chengzhidai/group18-project/external/total-recall-qa/dataset/TRQA/wiki2/test/queries_wiki2_test.jsonl
+2026-12-10 19:29:42 INFO 05_generate_answers:   redirect_stop = False
+2026-12-10 19:29:42 INFO 05_generate_answers:   rerank_depth = 1000
+2026-12-10 19:29:42 INFO 05_generate_answers:   reranker = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   retriever_model = facebook/contriever-msmarco
+2026-12-10 19:29:42 INFO 05_generate_answers:   rrf_k = 60
+2026-12-10 19:29:42 INFO 05_generate_answers:   run_file = /home/chengzhidai/group18-project/runs/contriever_wiki2_test.trec
+2026-12-10 19:29:42 INFO 05_generate_answers:   runs_dir = runs/phase2_r2
+2026-12-10 19:29:42 INFO 05_generate_answers:   save_prompts = True
+2026-12-10 19:29:42 INFO 05_generate_answers:   seed = 42
+2026-12-10 19:29:42 INFO 05_generate_answers:   skip_seen = none
+2026-12-10 19:29:42 INFO 05_generate_answers:   stagnation_k = 2
+2026-12-10 19:29:42 INFO 05_generate_answers:   temperature = 0.7
+2026-12-10 19:29:42 INFO 05_generate_answers:   tensor_parallel_size = None
+2026-12-10 19:29:42 INFO 05_generate_answers:   topk = 3
+2026-12-10 19:29:42 INFO 05_generate_answers:   vllm_batch_size = 64
+2026-12-10 19:29:42 INFO 05_generate_answers:   vllm_swap_space = 4
+2026-12-10 19:29:42 INFO 05_generate_answers: Already in results/generation/phase2_r2/test_oracle_react.jsonl: 0, to do now: 1258
+2026-12-10 19:29:42 INFO 05_generate_answers: Loading reader Qwen/Qwen2.5-7B-Instruct (float16, backend vllm)
+2026-12-10 19:30:58 INFO 05_generate_answers: vLLM ready, tensor parallel over 2 GPU(s)
+2026-12-10 19:33:10 INFO 05_generate_answers: Oracle passages needed: 12387, found in the corpus: 12387
+2026-12-10 19:36:36 INFO 05_generate_answers: [50/1258] EM so far (this run): 32.00%, 4.1 s/question
+2026-12-10 19:39:59 INFO 05_generate_answers: [100/1258] EM so far (this run): 25.00%, 4.1 s/question
+2026-12-10 19:44:10 INFO 05_generate_answers: [150/1258] EM so far (this run): 24.00%, 4.4 s/question
+2026-12-10 19:48:19 INFO 05_generate_answers: [200/1258] EM so far (this run): 22.50%, 4.5 s/question
+2026-12-10 19:51:01 INFO 05_generate_answers: [250/1258] EM so far (this run): 24.00%, 4.3 s/question
+2026-12-10 19:54:07 INFO 05_generate_answers: [300/1258] EM so far (this run): 24.00%, 4.2 s/question
+2026-12-10 19:56:53 INFO 05_generate_answers: [350/1258] EM so far (this run): 25.43%, 4.1 s/question
+2026-12-10 20:00:57 INFO 05_generate_answers: [400/1258] EM so far (this run): 24.75%, 4.2 s/question
+2026-12-10 20:05:39 INFO 05_generate_answers: [450/1258] EM so far (this run): 22.67%, 4.3 s/question
+2026-12-10 20:10:03 INFO 05_generate_answers: [500/1258] EM so far (this run): 21.00%, 4.4 s/question
+2026-12-10 20:15:03 INFO 05_generate_answers: [550/1258] EM so far (this run): 19.64%, 4.6 s/question
+2026-12-10 20:18:04 INFO 05_generate_answers: [600/1258] EM so far (this run): 20.83%, 4.5 s/question
+2026-12-10 20:20:38 INFO 05_generate_answers: [650/1258] EM so far (this run): 23.69%, 4.4 s/question
+2026-12-10 20:23:39 INFO 05_generate_answers: [700/1258] EM so far (this run): 26.43%, 4.3 s/question
+2026-12-10 20:26:02 INFO 05_generate_answers: [750/1258] EM so far (this run): 27.07%, 4.2 s/question
+2026-12-10 20:29:43 INFO 05_generate_answers: [800/1258] EM so far (this run): 27.12%, 4.2 s/question
+2026-12-10 20:35:24 INFO 05_generate_answers: [850/1258] EM so far (this run): 26.47%, 4.4 s/question
+2026-12-10 20:40:14 INFO 05_generate_answers: [900/1258] EM so far (this run): 25.44%, 4.5 s/question
+2026-12-10 20:43:50 INFO 05_generate_answers: [950/1258] EM so far (this run): 25.16%, 4.5 s/question
+2026-12-10 20:47:50 INFO 05_generate_answers: [1000/1258] EM so far (this run): 25.00%, 4.5 s/question
+2026-12-10 20:53:58 INFO 05_generate_answers: [1050/1258] EM so far (this run): 23.81%, 4.6 s/question
+2026-12-10 20:58:58 INFO 05_generate_answers: [1100/1258] EM so far (this run): 22.91%, 4.7 s/question
+2026-12-10 21:01:58 INFO 05_generate_answers: [1150/1258] EM so far (this run): 22.87%, 4.6 s/question
+2026-12-10 21:05:43 INFO 05_generate_answers: [1200/1258] EM so far (this run): 22.58%, 4.6 s/question
+2026-12-10 21:12:01 INFO 05_generate_answers: [1250/1258] EM so far (this run): 21.84%, 4.7 s/question
+2026-12-10 21:12:48 INFO 05_generate_answers: Questions answered in this run: 1258
+2026-12-10 21:12:48 INFO 05_generate_answers: Questions in results/generation/phase2_r2/test_oracle_react.jsonl: 1258
+2026-12-10 21:12:48 INFO 05_generate_answers: Exact match: 21.70%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match    1%: 25.83%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match    5%: 27.42%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match   10%: 29.65%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match   20%: 36.57%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match   50%: 59.22%
+2026-12-10 21:12:48 INFO 05_generate_answers: Soft match   90%: 86.96%
+2026-12-10 21:12:48 INFO 05_generate_answers: seconds_per_question: 4.7507
+2026-12-10 21:12:48 INFO 05_generate_answers: finish_reasons: {'model': 1242, 'forced': 11, 'max_prompt': 5}
+2026-12-10 21:12:48 INFO 05_generate_answers: replaced_actions: {'None': 1242, 'invalid': 7, 'not generated': 5, 'lookup': 3, 'search': 1}
+2026-12-10 21:12:48 INFO 05_generate_answers: mean_gold_passages: 15.3776
+2026-12-10 21:12:48 INFO 05_generate_answers: mean_passages_given: 14.558
+2026-12-10 21:12:48 INFO 05_generate_answers: questions_cut_by_max_passages: 42
+2026-12-10 21:12:48 INFO 05_generate_answers: questions_dropped_for_length: 3
+2026-12-10 21:12:48 INFO 05_generate_answers: max_prompt_tokens_seen: 11678
+2026-12-10 21:12:48 INFO 05_generate_answers: Predictions written to results/generation/phase2_r2/test_oracle_react.jsonl, summary to results/generation/phase2_r2/test_oracle_react_summary.json
