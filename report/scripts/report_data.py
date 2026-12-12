@@ -12,27 +12,27 @@ PAPER）。写出 report/report_data.md，报告里每张表一节，每节写�
 Sections / 各节：
     1  Phase 1 retrieval: R@k of Contriever (test) vs the paper
     2  Phase 1 end-to-end: single retrieval and ReAct (test) vs the paper (Table 8)
-    3  Bottleneck: where the relevant entities end up (test; scripts/bottleneck_table.py)
+    3  Bottleneck: where the relevant entities end up (test; scripts/analysis/bottleneck_table.py)
     4  Oracle: accuracy with all relevant passages given (dev, and test when run)
     5  Phase 2 on test: accuracy, paired Wilcoxon vs baseline with bootstrap CI (no correction, as the official code)
-    6  Phase 2 on test, mechanism: what the model was shown, answer types (scripts/analysis_tables.py)
+    6  Phase 2 on test, mechanism: what the model was shown, answer types (scripts/analysis/analysis_tables.py)
     7  Phase 2 on dev: every configuration by group, Wilcoxon vs its reference (uncorrected); the same numbers
        as a LaTeX table in report/tables/table_dev.tex; the agent's behaviour in report/tables/table_behaviour.tex;
        recall and end-to-end tables of two groups: report/tables/table_coverage.tex (increasing retrieval
        coverage, vs baseline) and report/tables/table_combos.tex (combining modifications, vs rerank)
     1  第一阶段检索：Contriever 的 R@k（test）与论文对比
     2  第一阶段端到端：单次检索和 ReAct（test）与论文 Table 8 对比
-    3  瓶颈：相关实体落在哪里（test；scripts/bottleneck_table.py）
+    3  瓶颈：相关实体落在哪里（test；scripts/analysis/bottleneck_table.py）
     4  Oracle：给出全部相关段落时的准确率（dev，test 跑完后也有）
     5  第二阶段 test：准确率、与 baseline 的配对 Wilcoxon 检验和 bootstrap 置信区间（与官方一致，不做校正）
-    6  第二阶段 test 的机制：模型看到了什么、答案类型（scripts/analysis_tables.py）
+    6  第二阶段 test 的机制：模型看到了什么、答案类型（scripts/analysis/analysis_tables.py）
     7  第二阶段 dev：按组列出每个配置，与其参照比的 Wilcoxon（未校正）；同样的数字也写成 LaTeX 表
        report/tables/table_dev.tex；智能体的行为写成 report/tables/table_behaviour.tex；两组的召回和端到端表：
        report/tables/table_coverage.tex（提高检索覆盖，和 baseline 比）和 report/tables/table_combos.tex（组合修改，
        和 rerank 比）
 
-Usage, from the repository root (needs scripts/ and src/ on the path, added below) / 用法（在仓库根目录运行；
-需要 scripts/ 和 src/ 在路径上，下面会自动加入）：
+Usage, from the repository root (needs scripts/analysis/ and src/ on the path, added below) / 用法（在仓库根目录运行；
+需要 scripts/analysis/ 和 src/ 在路径上，下面会自动加入）：
     python report/scripts/report_data.py
 """
 
@@ -45,9 +45,9 @@ import numpy as np
 from scipy.stats import wilcoxon as scipy_wilcoxon
 
 ROOT = Path(__file__).resolve().parents[2]
-# The analysis helpers live in scripts/ (and import the dra package from src/).
-# 分析用的辅助函数在 scripts/ 里（它们会从 src/ 引入 dra 包）。
-sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "src")]
+# The analysis helpers live in scripts/analysis/ (and import the dra package from src/).
+# 分析用的辅助函数在 scripts/analysis/ 里（它们会从 src/ 引入 dra 包）。
+sys.path[:0] = [str(ROOT / "scripts" / "analysis"), str(ROOT / "src")]
 from analysis_tables import answer_type  # noqa: E402
 from bottleneck_table import RECALL_KEYS, bottleneck, entity_id, load_qrels, shown_ids  # noqa: E402
 
@@ -316,7 +316,7 @@ def section_test_phase2(out, test_runs, gold_test):
                      types["numeric"], types["abstain"], types["broken"], types["other"], types["none"]])  # fmt: skip
     out.append(table(["config", "relevant entities shown/q", "precision %", "numeric", "abstain", "broken",
                       "other", "no answer"], rows))  # fmt: skip
-    out.append("\nAnswer types: keyword rules of `scripts/analysis_tables.py` (table D). Sources: " +
+    out.append("\nAnswer types: keyword rules of `scripts/analysis/analysis_tables.py` (table D). Sources: " +
                ", ".join(f"`{rel(TEST_RUNS[n])}`" for n in names) + ".\n")  # fmt: skip
 
 
@@ -393,11 +393,12 @@ def write_behaviour_table(dev_runs, gold_dev):
     report/tables/table_behaviour.tex (appendix): how each dev configuration behaves, per question: searches, LLM
     calls (record field llm_calls plus the compression calls of compress_log), questions stopped by the iteration
     limit or the prompt-length limit, accumulated recall of the shown passages, relevant entities shown, precision
-    of the shown passages, and abstentions (keyword rules of scripts/analysis_tables.py). Same configurations and
+    of the shown passages, and abstentions (keyword rules of scripts/analysis/analysis_tables.py). Same configurations
+    and
     order as table_dev.tex.
     report/tables/table_behaviour.tex（附录）：每个 dev 配置的行为（每题平均搜索次数、LLM 调用次数（含压缩调用）、
     因迭代上限或 prompt 长度上限停止的题数、展示段落的累计召回、展示的相关实体数、展示段落的精确率、弃答数（
-    scripts/analysis_tables.py 的关键词规则））。配置和顺序与 table_dev.tex 相同。
+    scripts/analysis/analysis_tables.py 的关键词规则））。配置和顺序与 table_dev.tex 相同。
     """
 
     def row(name, label):

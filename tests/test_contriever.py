@@ -158,7 +158,7 @@ class FakeReranker:
 
 def test_step_retriever_reranks_top_results(index_path, tmp_path):
     # Phase 2 experiment 1: the dense order b, c, a is re-ordered by the reranker's scores; the passages are
-    # scored as "title: text", the same text as in scripts/simulate_rerank.py.
+    # scored as "title: text", the same text as in scripts/analysis/simulate_rerank.py.
     # Phase 2 实验 1：稠密检索顺序 b、c、a 按重排器的分数重新排序；段落以 "标题: 正文" 打分，与离线模拟相同。
     write_corpus(tmp_path / "corpus.jsonl", ["a-1", "b-1", "c-1"])
     dense = DenseRetriever(index_path, ["a-1", "b-1", "c-1"], FakeEncoder({"q": [0, 1]}))

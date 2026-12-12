@@ -55,7 +55,7 @@ ReAct 的 Phase 2 开关（全部关闭 = 官方 ReAct；见 methods/react.py）
                                        prompt 超过 N 个 token 时强制作答（第二轮：11000）
     --save_prompts                     also write each question's last prompt (field final_prompt)
                                        同时写出每题最后一次的 prompt（字段 final_prompt）
-    Dev subset (400 validation questions, scripts/make_dev_subset.py) / dev 子集（400 道验证集题目）：
+    Dev subset (400 validation questions, scripts/tools/make_dev_subset.py) / dev 子集（400 道验证集题目）：
     --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt
 
 Oracle (diagnostic): all relevant passages (qrels, file order, at most --oracle_max_passages) are given to the

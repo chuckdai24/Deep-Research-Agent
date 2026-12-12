@@ -1,4 +1,4 @@
-"""Tests of scripts/simulate_fusion.py (no Java, index or GPU needed).   不需要 Java、索引或 GPU。"""
+"""Tests of scripts/analysis/simulate_fusion.py (no Java, index or GPU needed).   不需要 Java、索引或 GPU。"""
 
 import sys
 
@@ -6,7 +6,7 @@ import pytest
 
 from dra import config
 
-sys.path.insert(0, str(config.REPO_ROOT / "scripts"))
+sys.path.insert(0, str(config.REPO_ROOT / "scripts" / "analysis"))
 simulate_fusion = pytest.importorskip("simulate_fusion")
 
 

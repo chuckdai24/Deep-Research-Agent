@@ -342,11 +342,12 @@ class StepRetriever:
     def _rerank(self, query, hits):
         """
         Re-order the top rerank_depth hits by the reranker's scores (highest first; equal scores keep the dense
-        order, as in scripts/simulate_rerank.py). Returns (hits, {position: passage record}) with the reranker's
+        order, as in scripts/analysis/simulate_rerank.py). Returns (hits, {position: passage record}) with the
+        reranker's
         scores for the re-ordered part and, below it, the dense hits with their scores shifted to stay lower, so
         the scores still fall from top to bottom.
         按重排器的分数给前 rerank_depth 个结果重新排序（从高到低；分数相同时保持稠密检索的顺序，与
-        scripts/simulate_rerank.py 相同）。返回 (hits, {位置: 段落记录})：重排部分用重排器的分数；后面的部分是
+        scripts/analysis/simulate_rerank.py 相同）。返回 (hits, {位置: 段落记录})：重排部分用重排器的分数；后面的部分是
         稠密检索的结果，分数整体下移，使分数仍然从上到下递减。
         """
         start = time.perf_counter()

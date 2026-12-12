@@ -13,8 +13,8 @@ runs/<stem>_steps.jsonl）以及 qrels，报告：
     C. 每个相关实体 / 段落在其题目所有步骤里的最好排名（分布）
 
 Usage (cluster) / 用法（集群）:
-    python scripts/analyze_ranks.py runs/react_qwen7b_fp16_vllm
-    python scripts/analyze_ranks.py runs/test_memory_skip --qrels dev/trec_qrels_wiki2_dev400.txt
+    python scripts/analysis/analyze_ranks.py runs/react_qwen7b_fp16_vllm
+    python scripts/analysis/analyze_ranks.py runs/test_memory_skip --qrels dev/trec_qrels_wiki2_dev400.txt
 
 Outputs / 输出:
     results/analysis/ranks_<stem>.md    the tables above (small, can be committed) / 上面的表格（小文件，可提交）

@@ -13,17 +13,17 @@ Show one ReAct question from a results file in five parts:
     5. 模型的结果（预测、EM / SM、怎么结束的）
 
 Passage titles and text are shown when a corpus is available: --corpus <file>, or by default
-runs/passages_for_results.jsonl (the small file written by scripts/export_passages.py; download it from the
+runs/passages_for_results.jsonl (the small file written by scripts/analysis/export_passages.py; download it from the
 cluster to use it locally). Without either, only passage ids are shown (no corpus, index or GPU needed).
 On the cluster the full corpus also works (--corpus "$TRQA_CORPUS"; scanning takes up to a few minutes).
 有语料时显示段落标题和正文：--corpus <文件>，或者默认使用 runs/passages_for_results.jsonl（由
-scripts/export_passages.py 写出的小文件；从集群下载后本地即可使用）。两者都没有时只显示段落 id（不需要语料、
+scripts/analysis/export_passages.py 写出的小文件；从集群下载后本地即可使用）。两者都没有时只显示段落 id（不需要语料、
 索引或 GPU）。在集群上也可以直接用完整语料（--corpus "$TRQA_CORPUS"；扫描最多几分钟）。
 
 Usage / 用法:
-    python scripts/show_question.py results/generation/phase2/test_memory_skip.jsonl --qid 54_p1082
-    python scripts/show_question.py results/generation/phase2/test_memory_skip.jsonl --find "Pearl River"
-    python scripts/show_question.py results/generation/phase2/test_memory_skip.jsonl --qid 54_p1082 \\
+    python scripts/analysis/show_question.py results/generation/phase2/test_memory_skip.jsonl --qid 54_p1082
+    python scripts/analysis/show_question.py results/generation/phase2/test_memory_skip.jsonl --find "Pearl River"
+    python scripts/analysis/show_question.py results/generation/phase2/test_memory_skip.jsonl --qid 54_p1082 \\
         --corpus "$TRQA_CORPUS" --text_chars 400
     add --raw to also print the raw LLM outputs / 加 --raw 同时打印 LLM 原始输出
     add --prompt [N] to print the full prompt of LLM call N (default: the last call), rebuilt by replaying the
@@ -45,7 +45,7 @@ from dra import config
 from dra.evaluation import entity_id
 
 LINE = "=" * 100
-EXPORTED_PASSAGES = config.RUNS_DIR / "passages_for_results.jsonl"  # written by scripts/export_passages.py
+EXPORTED_PASSAGES = config.RUNS_DIR / "passages_for_results.jsonl"  # written by scripts/analysis/export_passages.py
 
 
 def load_qrels(path):
@@ -305,8 +305,8 @@ def main():
     record = records[0]
     gold_ids = load_qrels(args.qrels)[record["query_id"]]
 
-    # Without --corpus, use the exported passages (scripts/export_passages.py) if they are there.
-    # 没有 --corpus 时，如果有导出的段落文件（scripts/export_passages.py），就用它。
+    # Without --corpus, use the exported passages (scripts/analysis/export_passages.py) if they are there.
+    # 没有 --corpus 时，如果有导出的段落文件（scripts/analysis/export_passages.py），就用它。
     corpus = args.corpus
     if corpus is None and EXPORTED_PASSAGES.exists():
         corpus = str(EXPORTED_PASSAGES)

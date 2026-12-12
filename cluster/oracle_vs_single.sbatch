@@ -5,12 +5,12 @@
 #   1. 03: Contriever retrieval for the split's questions (skipped if the run file exists; test uses Step 1.1's)
 #   2. 05 --method single_retrieval: the top 50 retrieved passages in the official prompt
 #   3. 05 --method oracle_single: all relevant passages (qrels, at most 50) in the same prompt
-#   4. scripts/summary_table.py: EM / SM of both runs, official rule (only <answer>) and lenient rule
+#   4. scripts/analysis/summary_table.py: EM / SM of both runs, official rule (only <answer>) and lenient rule
 #      (llm.parse_answer_lenient), each rule applied to both runs
 #   1. 03：对这个划分的问题做 Contriever 检索（run 文件已存在就跳过；test 用 Step 1.1 的）
 #   2. 05 --method single_retrieval：检索到的前 50 个段落放进官方 prompt
 #   3. 05 --method oracle_single：全部相关段落（qrels，最多 50 个）放进同样的 prompt
-#   4. scripts/summary_table.py：两个运行的 EM / SM，官方规则（只认 <answer>）和宽松规则（llm.parse_answer_lenient），
+#   4. scripts/analysis/summary_table.py：两个运行的 EM / SM，官方规则（只认 <answer>）和宽松规则（llm.parse_answer_lenient），
 #      每种规则都用在两个运行上
 #
 # Submit from the repo root / 在仓库根目录提交：
@@ -83,7 +83,7 @@ for METHOD in single_retrieval oracle_single; do
 done
 
 # 4. The table.   对比表。
-python scripts/summary_table.py \
+python scripts/analysis/summary_table.py \
     "$OUT/${SPLIT}_single_retrieval_summary.json" "$OUT/${SPLIT}_oracle_single_summary.json" \
     --output "results/analysis/${SPLIT}_single_vs_oracle.md"
 

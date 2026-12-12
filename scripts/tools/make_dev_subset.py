@@ -22,7 +22,7 @@ Outputs / 输出：
     dev/trec_qrels_wiki2_dev400.txt    their qrels lines, unchanged / 它们的 qrels 行，原样保留
 
 Usage / 用法：
-    python scripts/make_dev_subset.py
+    python scripts/tools/make_dev_subset.py
     python scripts/05_generate_answers.py --method react \\
         --queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt ...
 """

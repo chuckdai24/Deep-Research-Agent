@@ -35,8 +35,8 @@ QUERIES_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "test" / "queries_
 QRELS_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "test" / "trec_qrels_wiki2_test.txt"
 
 # wiki2 validation set (1083 questions) and the Phase 2 dev subset: 400 of them, drawn once with a fixed seed
-# by scripts/make_dev_subset.py and committed in dev/, so every run uses the same 400 questions.
-# wiki2 验证集（1083 题）和 Phase 2 的 dev 子集：用固定种子从中抽一次 400 题（scripts/make_dev_subset.py），
+# by scripts/tools/make_dev_subset.py and committed in dev/, so every run uses the same 400 questions.
+# wiki2 验证集（1083 题）和 Phase 2 的 dev 子集：用固定种子从中抽一次 400 题（scripts/tools/make_dev_subset.py），
 # 提交在 dev/ 里，所以每次运行用的都是同样的 400 题。
 VAL_QUERIES_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "validation" / "queries_wiki2_val.jsonl"
 VAL_QRELS_PATH = OFFICIAL_REPO / "dataset" / "TRQA" / "wiki2" / "validation" / "trec_qrels_wiki2_val.txt"
@@ -180,10 +180,10 @@ ANSWER_DECIMALS = 3
 # 随机种子：temperature > 0 时生成带随机性，固定种子才能复现（与官方 run_evalution.py 默认值一致）。
 SEED = 42
 # Phase 2 round 2, experiment 1: cross-encoder re-ranking of every Search's top RERANK_DEPTH dense results
-# (05 --reranker, --rerank_depth). Same settings as the offline simulation (scripts/simulate_rerank.py, jobs
+# (05 --reranker, --rerank_depth). Same settings as the offline simulation (scripts/analysis/simulate_rerank.py, jobs
 # 12665721 / 12665722), where MiniLM-L-6 was chosen.
 # Phase 2 第二轮实验 1：用交叉编码器给每次 Search 稠密检索的前 RERANK_DEPTH 个结果重排（05 --reranker、
-# --rerank_depth）。设置与离线模拟相同（scripts/simulate_rerank.py，作业 12665721 / 12665722），
+# --rerank_depth）。设置与离线模拟相同（scripts/analysis/simulate_rerank.py，作业 12665721 / 12665722），
 # 在那里选定了 MiniLM-L-6。
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 RERANK_DEPTH = 1000

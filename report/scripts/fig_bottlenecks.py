@@ -4,9 +4,10 @@ bottleneck (the lines are squeezed through a narrow neck); right: answer accurac
 图：三个瓶颈的概念图。左边三条输入线，各带简短标签；中间是瓶颈（三条线被挤过窄颈）；右边是答案准确率（EM / SM）。
 
 Numbers (hard-coded, with their sources) / 数字（写死在下面，并注明来源）:
-    - Phase 1 ReAct run (vLLM, Wiki2 test, 1258 questions), scripts/analyze_ranks.py: 61.1% of relevant entities
+    - Phase 1 ReAct run (vLLM, Wiki2 test, 1258 questions), scripts/analysis/analyze_ranks.py:
+      61.1% of relevant entities
       are not in the top 1000 of any Search; 1.3% are in the top 3 of some Search.
-      Phase 1 ReAct 运行（vLLM，Wiki2 测试集，1258 题），scripts/analyze_ranks.py。
+      Phase 1 ReAct 运行（vLLM，Wiki2 测试集，1258 题），scripts/analysis/analyze_ranks.py。
     - TRQA paper (Oracle retrieval, Wiki2): GPT-5.2 EM 27.11.   TRQA 论文（Oracle 检索，Wiki2）。
 
 Usage / 用法:

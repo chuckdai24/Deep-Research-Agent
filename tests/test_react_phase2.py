@@ -1,8 +1,8 @@
 """
 Tests for the Phase 2 switches of methods/react.py (memory, skip_seen, controller, compress, max_prompt_tokens),
-the oracle, and scripts/make_dev_subset.py.
+the oracle, and scripts/tools/make_dev_subset.py.
 methods/react.py 的 Phase 2 开关（memory、skip_seen、controller、compress、max_prompt_tokens）、Oracle
-和 scripts/make_dev_subset.py 的测试。
+和 scripts/tools/make_dev_subset.py 的测试。
 
 With all switches off the prompts must stay exactly the official ones; that is checked against the official
 code in tests/test_react.py. Here a fake LLM returns scripted outputs and a fake retriever returns fixed
@@ -513,7 +513,7 @@ def test_oracle_long_prompts():
 
 def load_make_dev_subset():
     spec = importlib.util.spec_from_file_location(
-        "make_dev_subset", config.REPO_ROOT / "scripts" / "make_dev_subset.py"
+        "make_dev_subset", config.REPO_ROOT / "scripts" / "tools" / "make_dev_subset.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

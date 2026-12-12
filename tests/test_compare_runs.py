@@ -1,6 +1,6 @@
 """
-Tests for scripts/compare_runs.py on small made-up records (no cluster files needed).
-用小的假记录测试 scripts/compare_runs.py（不需要集群上的文件）。
+Tests for scripts/analysis/compare_runs.py on small made-up records (no cluster files needed).
+用小的假记录测试 scripts/analysis/compare_runs.py（不需要集群上的文件）。
 """
 
 import importlib.util
@@ -9,7 +9,9 @@ from dra import config
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location("compare_runs", config.REPO_ROOT / "scripts" / "compare_runs.py")
+    spec = importlib.util.spec_from_file_location(
+        "compare_runs", config.REPO_ROOT / "scripts" / "analysis" / "compare_runs.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

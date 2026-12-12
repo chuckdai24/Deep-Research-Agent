@@ -11,7 +11,7 @@ Input: runs/<stem>_steps.jsonl (written by script 05; on the cluster), the qrels
 输入：runs/<stem>_steps.jsonl（脚本 05 写出，在集群上）、qrels 和语料。
 
 Usage (cluster, one GPU; see cluster/rerank_sim.sbatch) / 用法（集群，一块 GPU；见 cluster/rerank_sim.sbatch）:
-    python scripts/simulate_rerank.py runs/react_qwen7b_fp16_vllm --corpus "$TRQA_CORPUS" \\
+    python scripts/analysis/simulate_rerank.py runs/react_qwen7b_fp16_vllm --corpus "$TRQA_CORPUS" \\
         --model cross-encoder/ms-marco-MiniLM-L-6-v2 --depth 1000
     add --limit 100 for a quick run on the first 100 questions / 加 --limit 100 只跑前 100 题，快速测试
 

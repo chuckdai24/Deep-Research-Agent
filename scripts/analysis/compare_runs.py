@@ -22,7 +22,7 @@ Outputs / 输出：
     <out>.csv   one row per question with both runs side by side / 每题一行，两次运行并排
 
 Usage / 用法：
-    python scripts/compare_runs.py \\
+    python scripts/analysis/compare_runs.py \\
         --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \\
         --b results/generation/phase2/test_memory.jsonl --name_b memory \\
         --out results/analysis/baseline_vs_memory

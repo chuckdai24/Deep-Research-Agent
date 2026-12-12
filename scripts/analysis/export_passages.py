@@ -1,14 +1,14 @@
 """
 Export the passages needed to inspect ReAct results without the full corpus: every passage shown to the model
 in the given results files, plus the relevant passages (qrels) of their questions. The output is a small corpus
-file in the same format as the original, so scripts/show_question.py can read it locally.
+file in the same format as the original, so scripts/analysis/show_question.py can read it locally.
 导出查看 ReAct 结果所需的段落，这样不需要完整语料：给定结果文件里展示给模型的所有段落，加上这些题目的相关段落
-（qrels）。输出是一个小的语料文件，格式与原始语料相同，所以 scripts/show_question.py 可以在本地读取。
+（qrels）。输出是一个小的语料文件，格式与原始语料相同，所以 scripts/analysis/show_question.py 可以在本地读取。
 
 Run on the cluster (the corpus is there), then download the output file to the same path locally:
 在集群上运行（语料在集群上），然后把输出文件下载到本地相同的路径：
     source cluster/env.sh
-    python scripts/export_passages.py --corpus "$TRQA_CORPUS" \\
+    python scripts/analysis/export_passages.py --corpus "$TRQA_CORPUS" \\
         results/generation/react_qwen7b_fp16_vllm.jsonl results/generation/phase2/test_*.jsonl
 
 Default output: runs/passages_for_results.jsonl (runs/ is not tracked by git). show_question.py uses this file

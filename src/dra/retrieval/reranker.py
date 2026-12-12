@@ -4,11 +4,11 @@ Cross-encoder re-ranking (Phase 2, experiment 1).
 
 A cross-encoder reads the query and one passage together and gives one relevance score. It is much slower than
 the dense retriever (one model call per pair), so it only re-orders the dense retriever's top results.
-Used online by StepRetriever (script 05 --reranker) and offline by scripts/simulate_rerank.py; both build the
+Used online by StepRetriever (script 05 --reranker) and offline by scripts/analysis/simulate_rerank.py; both build the
 passage text with passage_text(), so the scores are the same.
 交叉编码器把查询和一个段落放在一起读，给出一个相关性分数。它比稠密检索慢得多（每一对调用一次模型），
 所以只给稠密检索器的前若干个结果重新排序。在线由 StepRetriever 使用（脚本 05 --reranker），离线由
-scripts/simulate_rerank.py 使用；两者都用 passage_text() 构造段落文字，所以分数相同。
+scripts/analysis/simulate_rerank.py 使用；两者都用 passage_text() 构造段落文字，所以分数相同。
 """
 
 import torch

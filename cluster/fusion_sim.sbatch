@@ -1,7 +1,7 @@
 #!/bin/bash
-# Offline fusion simulation (scripts/simulate_fusion.py): BM25 (Java, Anserini) + Contriever fused with RRF,
+# Offline fusion simulation (scripts/analysis/simulate_fusion.py): BM25 (Java, Anserini) + Contriever fused with RRF,
 # optionally re-ranked by the cross-encoder on one GPU. No LLM.
-# 离线融合模拟（scripts/simulate_fusion.py）：BM25（Java，Anserini）与 Contriever 用 RRF 融合，
+# 离线融合模拟（scripts/analysis/simulate_fusion.py）：BM25（Java，Anserini）与 Contriever 用 RRF 融合，
 # 可选再用交叉编码器在一块 GPU 上重排。不需要 LLM。
 #
 # One-time downloads on the login node (GPU nodes stay offline) / 先在登录节点下载一次（GPU 节点不联网）:
@@ -44,5 +44,5 @@ BM25_INDEX="${BM25_INDEX:-$MYDATA/trqa_experiments/indices/wiki_partial/bm25_par
 
 echo "Node: $(hostname)   GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader)"
 java -version
-python scripts/simulate_fusion.py "$@" --anserini_jar "$ANSERINI_JAR" --bm25_index "$BM25_INDEX" \
+python scripts/analysis/simulate_fusion.py "$@" --anserini_jar "$ANSERINI_JAR" --bm25_index "$BM25_INDEX" \
     --java_heap 8g --corpus "$TRQA_CORPUS"

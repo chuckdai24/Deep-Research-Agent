@@ -9,7 +9,7 @@ lenient: llm.parse_answer_lenient).
 运行的判分方式相同（官方：只认 <answer> 标签；宽松：llm.parse_answer_lenient）。
 
 Usage / 用法：
-    python scripts/summary_table.py results/generation/phase2_r2/dev_single_retrieval_summary.json \\
+    python scripts/analysis/summary_table.py results/generation/phase2_r2/dev_single_retrieval_summary.json \\
         results/generation/phase2_r2/dev_oracle_single_summary.json --output results/analysis/x.md
 """
 

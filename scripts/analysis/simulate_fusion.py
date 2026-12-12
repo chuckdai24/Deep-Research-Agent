@@ -3,10 +3,10 @@ Offline fusion simulation: for every Search step of a ReAct run, search the same
 the BM25 and Contriever rankings with Reciprocal Rank Fusion (RRF), and compare recall, without running the LLM.
 The agent's queries stay the same (the real agent might search differently after seeing other passages), so this
 estimates what fusion does to the passages the agent would see. Same set-up and recall definition as
-scripts/simulate_rerank.py, so the numbers can be compared directly.
+scripts/analysis/simulate_rerank.py, so the numbers can be compared directly.
 离线融合模拟：对 ReAct 运行里的每次 Search，用同一个查询再做一次 BM25 检索，用倒数排名融合（RRF）把 BM25 和
 Contriever 的排序合并，比较召回，不需要运行 LLM。智能体的查询保持不变（真实运行中，看到不同段落后智能体可能
-搜得不一样），所以这是在估计融合对智能体能看到的段落有什么影响。设置和召回定义与 scripts/simulate_rerank.py
+搜得不一样），所以这是在估计融合对智能体能看到的段落有什么影响。设置和召回定义与 scripts/analysis/simulate_rerank.py
 相同，数字可以直接对比。
 
 Rankings compared per step / 每步比较的排序:
@@ -25,7 +25,7 @@ Inputs: runs/<stem>_steps.jsonl (script 05), the qrels, the official BM25 index,
 输入：runs/<stem>_steps.jsonl（脚本 05 写出）、qrels、官方 BM25 索引；--rerank 时还需要语料。
 
 Usage (cluster; see cluster/fusion_sim.sbatch) / 用法（集群；见 cluster/fusion_sim.sbatch）:
-    python scripts/simulate_fusion.py runs/react_qwen7b_fp16_vllm --limit 400 \\
+    python scripts/analysis/simulate_fusion.py runs/react_qwen7b_fp16_vllm --limit 400 \\
         --anserini_jar "$ANSERINI_JAR" --bm25_index "$BM25_INDEX" --rerank --corpus "$TRQA_CORPUS"
 
 Outputs / 输出:

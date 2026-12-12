@@ -1,7 +1,8 @@
 # Test-set results (TRQA-Wiki2 test, 1258 questions, csedu cluster)
 
-Copies of all results run on the cluster, renamed for readability (originals stay in results/generation,
-results/analysis, results/*.out). Retrieval: Contriever (official index) on the partial corpus. Reader:
+Copies of all results run on the cluster, renamed for readability (the jobs write the originals to
+results/generation, results/analysis and results/*.out on the cluster, which are not committed). run_logs/: the
+Python logs (all arguments, progress) of the runs. Retrieval: Contriever (official index) on the partial corpus. Reader:
 Qwen2.5-7B-Instruct, fp16, seed 42. Each run folder has the per-question file (.jsonl: prediction, scores,
 reasoning path, shown passage ids), the summary (_summary.json: EM, SM 1/5/10/20/50/90 %, behaviour, entity
 recall) and the cluster job log (job_log.out: runtime, memory). "_mcnemar.md" = question-by-question comparison
@@ -18,11 +19,11 @@ uses the official paired Wilcoxon signed-rank test instead (report/scripts/repor
 Same method as phase1/3_react_hf, generated with vLLM. All Phase 2 runs use vLLM, so this is their baseline.
 
 ## bottleneck/
-- baseline_rank_analysis.md: scripts/analyze_ranks.py on the baseline. Part C: best rank of each relevant
+- baseline_rank_analysis.md: scripts/analysis/analyze_ranks.py on the baseline. Part C: best rank of each relevant
   entity over all Search steps of its question (each step's top 1000 was saved during the run). Of the 11,332
   relevant entities: not in any top 1000 = 6928 (61.1%), ranks 4-1000 = 4256 (37.6%), ranks 1-3 (shown to the
   model) = 148 (1.3%).
-- offline_rerank_simulation/: scripts/simulate_rerank.py on the first 400 test questions of the baseline: the
+- offline_rerank_simulation/: scripts/analysis/simulate_rerank.py on the first 400 test questions of the baseline: the
   same queries, each step's top 1000 re-ranked by a cross-encoder (MiniLM-L-6 or bge-reranker-base), no LLM.
 
 ## phase2_round1/  memory, memory_skip, memory_skip_redirect (vs baseline)

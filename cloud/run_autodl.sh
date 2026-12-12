@@ -101,7 +101,7 @@ single_vs_oracle() {
             "${DATA[@]}" --output "$OUT/${SPLIT}_${method}.jsonl" || return 1
     done
     # 4. The table, official and lenient rule.   对比表，官方规则和宽松规则。
-    python scripts/summary_table.py \
+    python scripts/analysis/summary_table.py \
         "$OUT/${SPLIT}_single_retrieval_summary.json" "$OUT/${SPLIT}_oracle_single_summary.json" \
         --output "results/analysis/autodl_${SPLIT}_single_vs_oracle.md"
 }

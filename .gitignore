@@ -31,6 +31,9 @@ logs/
 .ruff_cache/
 *.memmap
 
-# Results are committed (delete debug results before committing); run files go to runs/ (ignored above).
-# Re-include results/logs, which the logs/ rule above would otherwise ignore.
-!results/logs/
+# Results: only the curated folders results/cluster_test1258/ and results/autodl_dev400/ are committed (copy a
+# finished run there). The raw outputs the jobs write (results/generation/, results/logs/, results/analysis/,
+# results/eval_official/, results/<job>-<id>.out) are not; run files go to runs/ (ignored above).
+results/*
+!results/cluster_test1258/
+!results/autodl_dev400/

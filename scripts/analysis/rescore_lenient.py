@@ -15,7 +15,7 @@ ReAct runs need no lenient score: their answer is the text inside Finish[...], w
 ReAct 的运行不需要宽松分数：它们的答案是 Finish[...] 里的文字，没有 <answer> 标签。
 
 Usage / 用法：
-    python scripts/rescore_lenient.py results/generation/single_retrieval_qwen7b_fp16_vllm.jsonl
+    python scripts/analysis/rescore_lenient.py results/generation/single_retrieval_qwen7b_fp16_vllm.jsonl
 """
 
 import argparse

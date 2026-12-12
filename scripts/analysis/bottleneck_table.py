@@ -12,9 +12,9 @@ or without qrels counts as 0):
                 官方合并排序的实体召回，整个列表（记录里的 "entity_recall"，脚本 05 写的）：至少在一次 Search 的
                 前 1000 里出现过的相关实体
     shown       the same recall on the passages shown to the model: the doc_ids of every Search step of
-                reasoning_path (scripts/analysis_tables.py, table C, computes the same)
+                reasoning_path (scripts/analysis/analysis_tables.py, table C, computes the same)
                 同样的召回，但只算展示给模型的段落：reasoning_path 里每个 Search 步骤的 doc_ids
-                （scripts/analysis_tables.py 的 C 表算的是同一个数）
+                （scripts/analysis/analysis_tables.py 的 C 表算的是同一个数）
     not retrieved = 100 - retrieved;  retrieved, not shown = retrieved - shown
 A run without a merged ranking (oracle_react: the passages are given, not searched) has no "entity_recall"; there
 retrieved = shown. In other runs the shown passages are always part of the merged ranking, so taking the larger of
@@ -30,7 +30,7 @@ passages (relevant shown passages / shown passages, over all questions).
 另外：每题相关实体数（qrels）、每题看到的相关实体数、展示段落的精确度（所有题合起来：相关的展示段落 / 展示段落）。
 
 Usage / 用法：
-    python scripts/bottleneck_table.py \\
+    python scripts/analysis/bottleneck_table.py \\
         --qrels external/total-recall-qa/dataset/TRQA/wiki2/test/trec_qrels_wiki2_test.txt \\
         baseline=results/cluster_test1258/baseline/test_baseline.jsonl \\
         rerank=results/cluster_test1258/phase2_rerank/test_rerank.jsonl

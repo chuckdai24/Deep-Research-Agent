@@ -1,6 +1,6 @@
 #!/bin/bash
-# Offline re-ranking simulation (scripts/simulate_rerank.py) on one GPU: no LLM, only the cross-encoder.
-# 离线重排模拟（scripts/simulate_rerank.py），一块 GPU：不需要 LLM，只用交叉编码器。
+# Offline re-ranking simulation (scripts/analysis/simulate_rerank.py) on one GPU: no LLM, only the cross-encoder.
+# 离线重排模拟（scripts/analysis/simulate_rerank.py），一块 GPU：不需要 LLM，只用交叉编码器。
 #
 # Download the re-ranker once on the login node (GPU nodes stay offline) / 先在登录节点下载一次重排模型：
 #     source cluster/env.sh
@@ -32,4 +32,4 @@ source cluster/env.sh
 export HF_HUB_OFFLINE=1
 
 echo "Node: $(hostname)   GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader)"
-python scripts/simulate_rerank.py "$@" --corpus "$TRQA_CORPUS"
+python scripts/analysis/simulate_rerank.py "$@" --corpus "$TRQA_CORPUS"

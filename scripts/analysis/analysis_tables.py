@@ -22,7 +22,7 @@ The first run named is the reference for table F. Files without a summary (or wi
 第一个给出的运行是表 F 的参照。没有 summary（或缺某些字段）的地方写 "–"。
 
 Usage / 用法:
-    python scripts/analysis_tables.py --qrels dev/trec_qrels_wiki2_dev400.txt \\
+    python scripts/analysis/analysis_tables.py --qrels dev/trec_qrels_wiki2_dev400.txt \\
         baseline=results/generation/phase2_r2_autodl/dev_baseline.jsonl \\
         rerank=results/generation/phase2_r2_autodl/dev_rerank.jsonl
 """

@@ -55,7 +55,7 @@ P2_FUSION=(fusion rerank_fusion)
 # 重排器的开关，rerank 和各组合共用（说明见下面 "rerank)" 处的注释）。
 P2_RERANK="--reranker cross-encoder/ms-marco-MiniLM-L-6-v2 --rerank_depth 1000 --gpu_memory_utilization 0.87 --corpus_in_memory"
 
-# The dev subset (400 validation questions, scripts/make_dev_subset.py).   dev 子集（400 道验证集题目）。
+# The dev subset (400 validation questions, scripts/tools/make_dev_subset.py).   dev 子集（400 道验证集题目）。
 P2_DEV=(--queries dev/queries_wiki2_dev400.jsonl --qrels dev/trec_qrels_wiki2_dev400.txt)
 
 # Passed to every configuration: forced answer above 11,000 prompt tokens, and the last prompt saved.

@@ -39,6 +39,6 @@ nvidia-smi --query-gpu=index,name,memory.total,driver_version --format=csv,nohea
 
 # -u: print at once instead of buffering, so the .out file shows progress while the job runs.
 # -u：立即输出、不缓冲，这样作业运行时 .out 文件里就能看到进度。
-python -u scripts/vllm_test.py --corpus_path "$TRQA_CORPUS" "$@"
+python -u scripts/tools/vllm_test.py --corpus_path "$TRQA_CORPUS" "$@"
 
 sstat -j "$SLURM_JOB_ID.batch" --format=MaxRSS 2>/dev/null || true

@@ -97,7 +97,7 @@ Results on Wiki2 test (%), Qwen2.5-7B-Instruct fp16, vLLM, Contriever, 1258 quer
 | memory_skip_redirect | 2.62 | 3 (2 at the 20-step limit, 1 by the controller) | 8 (7) | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
 
 R@k: entity-level recall of the merged ranking, as in the Step 1.2 recall table. "Searches without a new entity" is
-over all Search steps; for the baseline it was computed by `scripts/compare_runs.py` from the passage ids in the results file (the Phase 1 code does not record it).
+over all Search steps; for the baseline it was computed by `scripts/analysis/compare_runs.py` from the passage ids in the results file (the Phase 1 code does not record it).
 
 | Run | Details |
 |---|---|
@@ -105,11 +105,11 @@ over all Search steps; for the baseline it was computed by `scripts/compare_runs
 | memory_skip (job 12644521) | 13.5 s per query (retrieval 1.9 s, LLM 11.6 s); 4.87 LLM calls per query; the job took 5 h 05 min; peak memory about 20.2 GB |
 | memory_skip_redirect (jobs 12644522, 12647063) | 13.6 s per query (retrieval 2.1 s, LLM 11.5 s); 4.84 LLM calls per query; the first job took 5 h 33 min; peak memory about 20.2 GB. The first job answered all 1258 queries but stopped with `OSError: [Errno 5] Input/output error` when the results file was closed, so the last query was not saved; the second job answered that query and stopped with the same error after saving it. The summary was then written from the 1258 saved records by running script 05 again on the login node (nothing left to answer) |
 
-`scripts/compare_runs.py` compares two results files question by question (counts, an exact McNemar test for EM
+`scripts/analysis/compare_runs.py` compares two results files question by question (counts, an exact McNemar test for EM
 and each SM tolerance, the searches of each question) and writes a Markdown report and a CSV file.
 
 Exact two-sided McNemar test, per metric, on the questions answered correctly by only one of the two runs
-(p-values, not corrected for multiple comparisons; counts in `results/analysis/*.md`, section 2):
+(p-values, not corrected for multiple comparisons; counts in `results/cluster_test1258/phase2_round1/*/*_mcnemar.md`, section 2):
 
 | Comparison | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
 |---|---|---|---|---|---|---|---|
@@ -149,7 +149,7 @@ sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm  
 bash cluster/phase2_submit.sh smoke         # 3 dev questions per configuration
 bash cluster/phase2_submit.sh test          # 1258 test questions, configurations memory / memory_skip / memory_skip_redirect
 cat results/generation/phase2/test_memory_summary.json
-python scripts/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
+python scripts/analysis/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
     --b results/generation/phase2/test_memory.jsonl --name_b memory --out results/analysis/baseline_vs_memory
 ```
 
@@ -209,7 +209,8 @@ python scripts/05_generate_answers.py       # reader + scoring -> results/genera
 python scripts/05_generate_answers.py --method react   # ReAct, searches while running
 ```
 
-Every script supports `-h`. Defaults are in `src/dra/config.py`; every run writes a log to `results/logs/`.
+Every script supports `-h`. Defaults are in `src/dra/config.py`; every run writes a log to `results/logs/` (not committed; logs kept for the report are in
+`results/cluster_test1258/run_logs/`).
 
 ### Repository layout
 
@@ -223,19 +224,18 @@ Every script supports `-h`. Defaults are in `src/dra/config.py`; every run write
 │   ├── llm.py, llm_vllm.py  Reader: Hugging Face and vLLM backends
 │   └── methods/             One module per QA method (single_retrieval.py, react.py)
 ├── scripts/01–05            One entry point per pipeline step
-├── scripts/*.py             Analysis of the results (bottleneck_table, analysis_tables, compare_runs, ...)
-│                            and one-off tools (make_dev_subset, vllm_test)
+├── scripts/analysis/        Analysis of the results (bottleneck_table, analysis_tables, compare_runs, ...)
+├── scripts/tools/           One-off tools (make_dev_subset, vllm_test)
 ├── dev/                     Dev subset: 400 Wiki2 validation questions and their qrels
 ├── cluster/                 csedu cluster: environment, setup, SLURM job scripts, Phase 2 configurations
 ├── cloud/                   AutoDL: setup and the runner for the Phase 2 dev runs
 ├── tests/                   Unit tests (no corpus, index or GPU needed)
 ├── external/total-recall-qa Official repository (git submodule, not modified)
 ├── runs/                    Retrieval run files (intermediate, not tracked by git)
-├── results/                 Results (tracked by git)
+├── results/                 Curated results (tracked by git); jobs write raw outputs to results/generation/,
+│   │                        results/logs/ etc., which are not tracked: copy a finished run here
 │   ├── cluster_test1258/    Test set (1258 questions), cluster runs used in the report
-│   ├── autodl_dev400/       Dev set (400 questions), AutoDL runs, one folder per configuration
-│   └── generation/, logs/,  Raw outputs and logs as written by the jobs
-│       analysis/, *.out
+│   └── autodl_dev400/       Dev set (400 questions), AutoDL runs, one folder per report group
 └── report/                  Everything for the paper
     ├── scripts/             report_data.py (every number and generated table), figure scripts
     ├── report_data.md       All numbers of the report with their source files (generated)
@@ -363,7 +363,7 @@ Wiki2 测试集结果（%），Qwen2.5-7B-Instruct fp16，vLLM，Contriever，12
 | memory_skip_redirect | 2.62 | 3（2 题到 20 步上限，1 题由控制器停止） | 8（7） | 4.65 | 0.96 | 2.76 | 11.64 | 34.04 | 40.30 |
 
 R@k：合并排名上的实体级召回，与 Step 1.2 的召回表相同。"没有新实体的检索"按全部 Search 步骤计算；
-基线的数值由 `scripts/compare_runs.py` 根据结果文件里的段落 id 算出（Phase 1 的代码不记录这一项）。
+基线的数值由 `scripts/analysis/compare_runs.py` 根据结果文件里的段落 id 算出（Phase 1 的代码不记录这一项）。
 
 | 运行 | 细节 |
 |---|---|
@@ -371,11 +371,11 @@ R@k：合并排名上的实体级召回，与 Step 1.2 的召回表相同。"没
 | memory_skip（作业 12644521） | 每题 13.5 秒（检索 1.9 秒、LLM 11.6 秒）；每题调用 LLM 4.87 次；作业用时 5 小时 05 分；内存峰值约 20.2 GB |
 | memory_skip_redirect（作业 12644522、12647063） | 每题 13.6 秒（检索 2.1 秒、LLM 11.5 秒）；每题调用 LLM 4.84 次；第一个作业用时 5 小时 33 分；内存峰值约 20.2 GB。第一个作业回答了全部 1258 题，但在关闭结果文件时报 `OSError: [Errno 5] Input/output error` 停止，最后一题没有保存；第二个作业回答了这一题，保存后同样报错停止。之后在登录节点上再运行一次脚本 05（没有剩下的题），根据已保存的 1258 条记录写出汇总 |
 
-`scripts/compare_runs.py` 逐题比较两个结果文件（计数、EM 和每个 SM 容差的精确 McNemar 检验、每题的检索过程），
+`scripts/analysis/compare_runs.py` 逐题比较两个结果文件（计数、EM 和每个 SM 容差的精确 McNemar 检验、每题的检索过程），
 写出一份 Markdown 报告和一个 CSV 文件。
 
 精确双侧 McNemar 检验，每个指标只用两次运行中只有一方答对的题（p 值，未做多重比较校正；
-计数见 `results/analysis/*.md` 第 2 节）：
+计数见 `results/cluster_test1258/phase2_round1/*/*_mcnemar.md` 第 2 节）：
 
 | 比较 | EM | SM1% | SM5% | SM10% | SM20% | SM50% | SM90% |
 |---|---|---|---|---|---|---|---|
@@ -415,7 +415,7 @@ sbatch --qos=csedu-large --mem=60G cluster/step1_2_react.sbatch --backend vllm  
 bash cluster/phase2_submit.sh smoke         # 每个配置 3 道 dev 题
 bash cluster/phase2_submit.sh test          # 1258 道测试题，配置 memory / memory_skip / memory_skip_redirect
 cat results/generation/phase2/test_memory_summary.json
-python scripts/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
+python scripts/analysis/compare_runs.py --a results/generation/react_qwen7b_fp16_vllm.jsonl --name_a baseline \
     --b results/generation/phase2/test_memory.jsonl --name_b memory --out results/analysis/baseline_vs_memory
 ```
 
@@ -487,19 +487,18 @@ python scripts/05_generate_answers.py --method react   # ReAct，运行中检索
 │   ├── llm.py, llm_vllm.py  阅读器：Hugging Face 和 vLLM 两种后端
 │   └── methods/             每种问答方法一个模块（single_retrieval.py、react.py）
 ├── scripts/01–05            每个流程步骤一个入口脚本
-├── scripts/*.py             结果分析（bottleneck_table、analysis_tables、compare_runs 等）
-│                            和一次性工具（make_dev_subset、vllm_test）
+├── scripts/analysis/        结果分析（bottleneck_table、analysis_tables、compare_runs 等）
+├── scripts/tools/           一次性工具（make_dev_subset、vllm_test）
 ├── dev/                     dev 子集：400 道 Wiki2 验证集题目及其 qrels
 ├── cluster/                 csedu 集群：环境、安装、SLURM 作业脚本、Phase 2 配置
 ├── cloud/                   AutoDL：安装和 Phase 2 dev 运行脚本
 ├── tests/                   单元测试（不需要语料、索引或 GPU）
 ├── external/total-recall-qa 官方仓库（git submodule，不修改）
 ├── runs/                    检索 run 文件（中间数据，不进 git）
-├── results/                 结果（进 git）
+├── results/                 整理好的结果（进 git）；作业的原始输出写在 results/generation/、results/logs/ 等，
+│   │                        不进 git：跑完后把结果拷到下面的文件夹
 │   ├── cluster_test1258/    测试集（1258 题），报告用到的集群运行
-│   ├── autodl_dev400/       dev 集（400 题），AutoDL 运行，每个配置一个文件夹
-│   └── generation/, logs/,  作业直接写出的原始输出和日志
-│       analysis/, *.out
+│   └── autodl_dev400/       dev 集（400 题），AutoDL 运行，按报告的分组放
 └── report/                  论文用的所有东西
     ├── scripts/             report_data.py（所有数字和生成的表格）、画图脚本
     ├── report_data.md       报告里的全部数字及其来源文件（自动生成）
