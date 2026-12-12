@@ -48,7 +48,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # The analysis helpers live in scripts/analysis/ (and import the dra package from src/).
 # 分析用的辅助函数在 scripts/analysis/ 里（它们会从 src/ 引入 dra 包）。
 sys.path[:0] = [str(ROOT / "scripts" / "analysis"), str(ROOT / "src")]
-from analysis_tables import answer_type  # noqa: E402
 from bottleneck_table import RECALL_KEYS, bottleneck, entity_id, load_qrels, shown_ids  # noqa: E402
 
 TEST = ROOT / "results" / "cluster_test1258"
@@ -91,7 +90,9 @@ TEST_PHASE2 = ["baseline", "rerank", "rerank_topk10"]
 # compared with.   dev 分组（报告里的三个瓶颈，加上组合）以及每组比较的参照。
 DEV_GROUPS = [
     ("Increasing retrieval coverage", "baseline", ["memory_v2", "controller", "fusion"]),
-    ("Improving entity exposure", "baseline", ["rerank", "topk5", "topk10", "skip_passage", "skip_document"]),
+    ("Improving entity exposure", "baseline", ["rerank", "topk5", "topk10", "skip_passage"]),
+    # skip_document was run on dev (results/autodl_dev400/3_exposure/skip_document/) but is not reported.
+    # skip_document 在 dev 上跑过，但报告不用。
     # The summary variants (compress_step, compress_cumulative) are not reported: the report's step / cumulative
     # compression are the facts variants.   不报告 summary 版本：报告里的逐步 / 累计压缩就是 facts 版本。
     ("Easing evidence aggregation", "baseline", ["compress_step_facts", "compress_cumulative_facts"]),
@@ -128,6 +129,8 @@ DEV_LABELS = {
 DEV_TABLE = ROOT / "report" / "tables" / "table_dev.tex"
 BEHAVIOUR_TABLE = ROOT / "report" / "tables" / "table_behaviour.tex"
 COVERAGE_TABLE = ROOT / "report" / "tables" / "table_coverage.tex"
+EXPOSURE_TABLE = ROOT / "report" / "tables" / "table_exposure.tex"
+EXPOSURE_RANKING_TABLE = ROOT / "report" / "tables" / "table_exposure_ranking.tex"
 COMBOS_TABLE = ROOT / "report" / "tables" / "table_combos.tex"
 TABLE_METRICS = ["EM", "SM10", "SM20", "SM50", "SM90"]
 
@@ -310,14 +313,12 @@ def section_test_phase2(out, test_runs, gold_test):
     out.append("\n## 6. Phase 2 on test: mechanism\n")
     rows = []
     for n in names:
+        # No answer types (abstain etc.): they come from keyword rules, not manual labels, so they are not used.
+        # 不放答案类型（弃答等）：它们来自关键词规则而不是人工标注，所以不使用。
         b = bottleneck(test_runs[n], gold_test)
-        types = Counter(answer_type(r.get("prediction")) for r in test_runs[n])
-        rows.append([n, f2(b["relevant entities shown/q"]), f2(b["precision of shown passages %"]),
-                     types["numeric"], types["abstain"], types["broken"], types["other"], types["none"]])  # fmt: skip
-    out.append(table(["config", "relevant entities shown/q", "precision %", "numeric", "abstain", "broken",
-                      "other", "no answer"], rows))  # fmt: skip
-    out.append("\nAnswer types: keyword rules of `scripts/analysis/analysis_tables.py` (table D). Sources: " +
-               ", ".join(f"`{rel(TEST_RUNS[n])}`" for n in names) + ".\n")  # fmt: skip
+        rows.append([n, f2(b["relevant entities shown/q"]), f2(b["precision of shown entities %"])])
+    out.append(table(["config", "relevant entities shown/q", "entity precision %"], rows))
+    out.append("\nSources: " + ", ".join(f"`{rel(TEST_RUNS[n])}`" for n in names) + ".\n")
 
 
 def section_dev(out, dev_runs, dev_files):
@@ -392,13 +393,14 @@ def write_behaviour_table(dev_runs, gold_dev):
     """
     report/tables/table_behaviour.tex (appendix): how each dev configuration behaves, per question: searches, LLM
     calls (record field llm_calls plus the compression calls of compress_log), questions stopped by the iteration
-    limit or the prompt-length limit, accumulated recall of the shown passages, relevant entities shown, precision
-    of the shown passages, and abstentions (keyword rules of scripts/analysis/analysis_tables.py). Same configurations
-    and
-    order as table_dev.tex.
+    limit or the prompt-length limit, accumulated recall of the shown passages, relevant entities shown,
+    precision of the shown entities (relevant / distinct entities shown), and the length of the last prompt
+    (tokens). Same configurations and order as table_dev.tex. No answer-type column: the abstention counts come
+    from keyword rules, not from manual labels, so they are not reported.
     report/tables/table_behaviour.tex（附录）：每个 dev 配置的行为（每题平均搜索次数、LLM 调用次数（含压缩调用）、
-    因迭代上限或 prompt 长度上限停止的题数、展示段落的累计召回、展示的相关实体数、展示段落的精确率、弃答数（
-    scripts/analysis/analysis_tables.py 的关键词规则））。配置和顺序与 table_dev.tex 相同。
+    因迭代上限或 prompt 长度上限停止的题数、展示段落的累计召回、展示的相关实体数、
+    展示实体的精确率（相关 / 看到的不同实体）、最后一次 prompt 的长度（token））。配置和顺序与 table_dev.tex
+    相同。不放答案类型列：弃答数来自关键词规则而不是人工标注，所以不报告。
     """
 
     def row(name, label):
@@ -406,7 +408,6 @@ def write_behaviour_table(dev_runs, gold_dev):
         n = len(recs)
         b = bottleneck(recs, gold_dev)
         finish = Counter(r.get("finish_reason") for r in recs)
-        abstain = sum(answer_type(r.get("prediction")) in ("abstain", "broken") for r in recs)
         cells = [
             f"{sum(r['num_searches'] for r in recs) / n:.2f}",
             f"{sum(r['llm_calls'] + len(r.get('compress_log') or []) for r in recs) / n:.2f}",
@@ -414,8 +415,10 @@ def write_behaviour_table(dev_runs, gold_dev):
             str(finish["max_prompt"]),
             f"{b['shown %']:.2f}",
             f"{b['relevant entities shown/q']:.2f}",
-            f"{b['precision of shown passages %']:.2f}",
-            str(abstain),
+            f"{b['precision of shown entities %']:.2f}",
+            # Length of the last ReAct prompt (tokens), i.e. the context the answer is given from
+            # 最后一次 ReAct prompt 的长度（token），即给出答案时的上下文
+            f"{sum(r['prompt_tokens_per_call'][-1] for r in recs) / n:,.0f}".replace(",", "{,}"),
         ]
         return f"    {label} & " + " & ".join(cells) + " \\\\"
 
@@ -425,13 +428,13 @@ def write_behaviour_table(dev_runs, gold_dev):
         "  \\caption{Behaviour of the agent on the dev set (400 questions), means per question unless stated. "
         "Searches; LLM calls (including compression calls); Iter./Len.: questions stopped by the iteration limit "
         "(20) or the prompt-length limit (11{,}000 tokens), where the answer is forced; Accum.: accumulated recall "
-        "(\\%) of all intermediate retrieval steps; Rel.: relevant entities shown; Prec.: relevant shown passages "
-        "/ shown passages (\\%); Abst.: questions answered with an abstention (e.g.\\ ``not enough information'') "
-        "or with ReAct syntax instead of an answer.}",
+        "(\\%) of all intermediate retrieval steps; Rel.: relevant entities shown; Prec.: relevant entities shown "
+        "/ distinct entities shown (\\%); Prompt: tokens in the last prompt of the agent, from which the answer "
+        "is given.}",
         "  \\label{tab:behaviour}",
         "  \\begin{tabular}{@{}lrrrrrrrr@{}}",
         "    \\toprule",
-        "    & Searches & LLM calls & Iter. & Len. & Accum. & Rel. & Prec. & Abst. \\\\",
+        "    & Searches & LLM calls & Iter. & Len. & Accum. & Rel. & Prec. & Prompt \\\\",
         "    \\midrule",
         row("baseline", DEV_LABELS["baseline"]),
     ]
@@ -523,7 +526,10 @@ def write_recall_table(path, label, caption, ref, names, dev_runs, gold_dev, lab
         f"  \\caption{{{caption}}}",
         f"  \\label{{{label}}}",
         "  \\providecommand{\\sig}{\\rlap{$^{*}$}}",
-        "  \\setlength{\\tabcolsep}{5pt}",
+        # Smaller font and column gaps, so the table fits the column width (\columnwidth)
+        # 缩小字号和列间距，让表格不超出单栏宽度
+        "  \\footnotesize",
+        "  \\setlength{\\tabcolsep}{4pt}",
         "  \\begin{tabular}{@{}lrrrrr@{\\hspace{6pt}}}",
         "    \\toprule",
         "    \\textit{Recall} & R@3 & R@10 & R@100 & R@1000 & "
@@ -541,8 +547,107 @@ def write_recall_table(path, label, caption, ref, names, dev_runs, gold_dev, lab
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def write_exposure_tables(ref, names, dev_runs, gold_dev, labels):
+    """
+    The exposure group. Top-k and skipping do not change the ranking, so the main table (table_exposure.tex) has
+    one panel: accumulated recall of the shown passages and end-to-end performance. The R@k of the merged ranking
+    of all configurations goes to the appendix (table_exposure_ranking.tex). Mark: paired Wilcoxon p < 0.05
+    against ref, on per-question recall values and 0/1 correctness.
+    曝光组。top-k 和跳过不改变排序，所以正文表（table_exposure.tex）只有一层：展示段落的累计召回和端到端表现。
+    所有配置的合并排序 R@k 放到附录（table_exposure_ranking.tex）。标记：与 ref 比的配对 Wilcoxon p < 0.05，
+    用每题的召回值和每题 0/1 是否答对。
+    """
+    rows = [n for n in [ref, *names] if n in dev_runs]
+    if ref not in dev_runs:
+        return
+    width = max(len(labels[n]) for n in rows)
+
+    def per_question(name, fn):
+        by_id = {r["query_id"]: r for r in dev_runs[name]}
+        return [fn(by_id[q], gold_dev) for q in sorted(by_id)]
+
+    def cell(value, p, is_ref):
+        return f"{value:.2f}" + ("" if is_ref or p >= 0.05 else "\\sig")
+
+    def recall_cell(name, fn):
+        values = per_question(name, fn)
+        p = wilcoxon_values(per_question(ref, fn), values)
+        return cell(100 * float(np.mean(values)), p, name == ref)
+
+    def line(name, cells):
+        return f"    {labels[name]:<{width}} & " + " & ".join(f"{c:<10}" for c in cells) + " \\\\"
+
+    def exposure_row(name):
+        acc = accuracy(dev_runs[name])
+        ends = [cell(acc[m], wilcoxon(dev_runs[ref], dev_runs[name], m), name == ref) for m in TABLE_METRICS]
+        return line(name, [recall_cell(name, accumulated_recall), *ends])
+
+    def ranking_row(name):
+        return line(name, [recall_cell(name, fn) for col, fn in RECALL_COLUMNS if col != "Accum."])
+
+    head = [
+        "% Generated by report/scripts/report_data.py from results/autodl_dev400/; do not edit by hand.",
+        f"% Dev set (400 questions); paired Wilcoxon signed-rank test against {ref} (official significance_test.py),",
+        "% on per-question recall values and 0/1 correctness, no correction.",
+        "% \\rlap keeps the significance mark out of the column width, so the numbers stay aligned.",
+    ]
+    start = [
+        "  \\providecommand{\\sig}{\\rlap{$^{*}$}}",
+        # Smaller font and column gaps, so the table fits the column width (\columnwidth)
+        # 缩小字号和列间距，让表格不超出单栏宽度
+        "  \\footnotesize",
+        "  \\setlength{\\tabcolsep}{4pt}",
+    ]
+    main = [
+        *head,
+        "% Accum.: accumulated recall (%) of all intermediate retrieval steps, i.e. entity recall of the passages",
+        "% shown at all Search steps. R@k of the merged ranking: table_exposure_ranking.tex (appendix).",
+        "\\begin{table}[t]",
+        "  \\caption{Improving entity exposure on the dev set (400 questions): accumulated recall (\\%) of all "
+        "intermediate retrieval steps, i.e.\\ of the passages shown to the model (Accum.), and end-to-end "
+        "performance. $^{*}$~$p<0.05$ against the baseline (paired Wilcoxon signed-rank test). R@$k$ of the merged "
+        "ranking: Table~\\ref{tab:exposure-ranking} in Appendix~\\ref{app:results}.}",
+        "  \\label{tab:exposure}",
+        *start,
+        "  \\begin{tabular}{@{}lrrrrrr@{\\hspace{6pt}}}",
+        "    \\toprule",
+        "    & Recall & \\multicolumn{5}{c}{End-to-end} \\\\",
+        "    \\cmidrule(lr){2-2} \\cmidrule(l){3-7}",
+        "    & Accum. & EM & SM$_{10\\%}$ & SM$_{20\\%}$ & SM$_{50\\%}$ & SM$_{90\\%}$ \\\\",
+        "    \\midrule",
+        *[exposure_row(n) for n in rows],
+        "    \\bottomrule",
+        "  \\end{tabular}",
+        "\\end{table}",
+    ]
+    EXPOSURE_TABLE.write_text("\n".join(main) + "\n", encoding="utf-8", newline="\n")
+
+    appendix = [
+        *head,
+        "% R@k: official entity recall (%) of the merged ranking of all searches (top 1000 per search, after",
+        "% re-ranking where used, interleaved; record fields entity_recall@k).",
+        "\\begin{table}[t]",
+        "  \\caption{Entity recall (\\%) of the merged ranking of all searches (R@$k$) for the entity exposure "
+        "configurations, dev set (400 questions). Only re-ranking changes the ranking; with top-$k$ and skipping, "
+        "R@$k$ differs only because the agent issues different queries. $^{*}$~$p<0.05$ against the baseline "
+        "(paired Wilcoxon signed-rank test).}",
+        "  \\label{tab:exposure-ranking}",
+        *start,
+        "  \\begin{tabular}{@{}lrrrr@{\\hspace{6pt}}}",
+        "    \\toprule",
+        "    & R@3 & R@10 & R@100 & R@1000 \\\\",
+        "    \\midrule",
+        *[ranking_row(n) for n in rows],
+        "    \\bottomrule",
+        "  \\end{tabular}",
+        "\\end{table}",
+    ]
+    EXPOSURE_RANKING_TABLE.write_text("\n".join(appendix) + "\n", encoding="utf-8", newline="\n")
+
+
 def write_recall_tables(dev_runs, gold_dev):
-    """report/tables/table_coverage.tex and table_combos.tex (write_recall_table)."""
+    """report/tables/table_coverage.tex, table_combos.tex (write_recall_table), table_exposure.tex and
+    table_exposure_ranking.tex (write_exposure_tables)."""
     groups = {group: (ref, names) for group, ref, names in DEV_GROUPS}
     ref, names = groups["Increasing retrieval coverage"]
     write_recall_table(
@@ -557,6 +662,21 @@ def write_recall_tables(dev_runs, gold_dev):
         dev_runs,
         gold_dev,
         DEV_LABELS,
+    )
+    ref, names = groups["Improving entity exposure"]
+    write_exposure_tables(
+        ref,
+        names,
+        dev_runs,
+        gold_dev,
+        {
+            **DEV_LABELS,
+            "rerank": "+ rerank",
+            "topk5": "+ top-5",
+            "topk10": "+ top-10",
+            "skip_passage": "+ skip seen passages",
+            "skip_document": "+ skip seen documents",
+        },
     )
     ref, names = groups["Combining modifications"]
     write_recall_table(

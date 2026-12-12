@@ -70,12 +70,12 @@ Paired Wilcoxon signed-rank p (two-sided, vs baseline; official significance_tes
 
 ## 6. Phase 2 on test: mechanism
 
-| config | relevant entities shown/q | precision % | numeric | abstain | broken | other | no answer |
-|---|---|---|---|---|---|---|---|
-| baseline | 0.12 | 1.57 | 610 | 432 | 1 | 215 | 0 |
-| rerank | 0.33 | 4.77 | 734 | 287 | 1 | 236 | 0 |
+| config | relevant entities shown/q | entity precision % |
+|---|---|---|
+| baseline | 0.12 | 2.52 |
+| rerank | 0.33 | 7.59 |
 
-Answer types: keyword rules of `scripts/analysis/analysis_tables.py` (table D). Sources: `results/cluster_test1258/baseline/test_baseline.jsonl`, `results/cluster_test1258/phase2_rerank/test_rerank.jsonl`.
+Sources: `results/cluster_test1258/baseline/test_baseline.jsonl`, `results/cluster_test1258/phase2_rerank/test_rerank.jsonl`.
 
 ## 7. Phase 2 on dev: all configurations by group
 
@@ -100,7 +100,6 @@ Paired Wilcoxon p vs the group's reference (no correction, as the official code)
 | topk5 | 2.75 | 7.50 | 9.00 | 9.50 | 10.00 | 14.50 | 25.25 | SM20 |
 | topk10 | 3.50 | 7.50 | 9.50 | 9.75 | 11.00 | 18.00 | 29.75 | none |
 | skip_passage | 2.25 | 8.00 | 10.00 | 10.50 | 11.75 | 17.00 | 29.00 | EM |
-| skip_document | 3.25 | 8.25 | 10.25 | 10.75 | 11.50 | 17.75 | 29.50 | none |
 
 ### Easing evidence aggregation (vs baseline)
 

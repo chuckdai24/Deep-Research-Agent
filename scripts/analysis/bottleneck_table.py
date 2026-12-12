@@ -25,9 +25,12 @@ Also printed: the official entity recall of the merged ranking at 3 / 10 / 100 /
 written by script 05, averaged over the questions, missing = 0; "-" for a run that has none, such as oracle_react).
 另外输出：官方合并排序的实体召回 @3 / 10 / 100 / 1000 和全部（脚本 05 写的记录字段，对题目取平均，缺失按 0；
 完全没有这些字段的运行，例如 oracle_react，显示 "-"）。
-Also: relevant entities per question (qrels), relevant entities shown per question, and precision of the shown
-passages (relevant shown passages / shown passages, over all questions).
-另外：每题相关实体数（qrels）、每题看到的相关实体数、展示段落的精确度（所有题合起来：相关的展示段落 / 展示段落）。
+Also: relevant entities per question (qrels), relevant entities shown per question, precision of the shown
+passages (relevant shown passages / shown passages, over all questions) and precision of the shown entities
+(relevant entities shown / distinct entities shown, over all questions; the gold / distractor split of TRQA
+Figure 4b).
+另外：每题相关实体数（qrels）、每题看到的相关实体数、展示段落的精确度（所有题合起来：相关的展示段落 / 展示段落）、
+展示实体的精确度（所有题合起来：看到的相关实体 / 看到的不同实体；即 TRQA Figure 4b 的 gold / 干扰实体划分）。
 
 Usage / 用法：
     python scripts/analysis/bottleneck_table.py \\
@@ -75,7 +78,7 @@ def shown_ids(record):
 def bottleneck(records, gold):
     n = len(records)
     retrieved = shown = 0.0
-    n_entities = n_shown_entities = n_shown = n_shown_relevant = 0
+    n_entities = n_shown_entities = n_shown = n_shown_relevant = n_seen_entities = 0
     for r in records:
         g = gold.get(r["query_id"], set())
         gold_entities = {entity_id(p) for p in g}
@@ -85,6 +88,7 @@ def bottleneck(records, gold):
         n_shown_entities += len(shown_entities)
         n_shown += len(ids)
         n_shown_relevant += len(ids & g)
+        n_seen_entities += len({entity_id(p) for p in ids})
         shown_q = len(shown_entities) / len(gold_entities) if gold_entities else 0.0
         shown += shown_q
         retrieved += max(r.get("entity_recall", 0.0), shown_q)
@@ -103,6 +107,7 @@ def bottleneck(records, gold):
         "relevant entities/q": n_entities / n,
         "relevant entities shown/q": n_shown_entities / n,
         "precision of shown passages %": 100 * n_shown_relevant / max(n_shown, 1),
+        "precision of shown entities %": 100 * n_shown_entities / max(n_seen_entities, 1),
     }
 
 
