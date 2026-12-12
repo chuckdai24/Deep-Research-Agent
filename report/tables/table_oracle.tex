@@ -1,0 +1,19 @@
+% Table: oracle upper bound (dev400, AutoDL, vLLM). Source: docs/results_log.md 4.1.
+% Lenient = answer parsed without the <answer> tag (llm.parse_answer_lenient). oracle_react: only EM kept.
+% Needs booktabs.
+\begin{table}[t]
+  \caption{Accuracy (\%) with all relevant passages given (oracle), dev set.}
+  \label{tab:oracle}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & EM & SM$_{10\%}$ & SM$_{20\%}$ & SM$_{50\%}$ & SM$_{90\%}$ \\
+    \midrule
+    Single-step, retrieved ($K{=}50$) & 1.50 & 3.50 & 5.00 & 10.25 & 17.75 \\
+    Single-step, oracle & 2.50 & 5.50 & 6.00 & 11.50 & 15.75 \\
+    Single-step, oracle (lenient) & 17.75 & 23.75 & -- & 59.75 & 94.00 \\
+    \midrule
+    ReAct, retrieved (baseline) & 4.25 & 11.50 & 12.50 & 17.00 & 28.25 \\
+    ReAct, oracle & 16.50 & -- & -- & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}

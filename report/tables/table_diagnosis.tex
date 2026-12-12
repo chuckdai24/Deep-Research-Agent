@@ -1,0 +1,26 @@
+% Table: diagnosis of the ReAct baseline (TRQA-Wiki2 test).
+% Rec.: entity recall of all passages shown to the model over all Search steps (top 3 per search, no cut-off),
+%     as Table 6 of the TRQA paper (results/report_data.md, section 3).
+%     Oracles: "/" = not applicable; the passages are given, not retrieved.
+% EM / SM: the baseline (vLLM run, job 12642650, results/report_data.md section 2) and the oracles
+%     (all relevant passages given).
+%     Ours: ReAct, Qwen2.5-7B, all relevant passages (at most 50) in Observation 1, answer with Finish
+%     (cluster job p2r2_test_oracle_react; "--" until it has run, then results/report_data.md, section 4).
+%     TRQA paper: Table 5, Wiki2 (full corpus), rows "Oracle & Claude 4.5" and "Oracle & GPT-5.2".
+% Same font size as the other tables; short row names and \tabcolsep 3pt to fit one column. Needs booktabs.
+\begin{table}[t]
+  \caption{Performance analysis on TRQA-Wiki2. Rec.: entity recall (\%) of the passages shown over all search
+  steps; /: not applicable.}
+  \label{tab:diagnosis}
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & Rec. & EM & SM$_{10\%}$ & SM$_{20\%}$ & SM$_{50\%}$ & SM$_{90\%}$ \\
+    \midrule
+    Qwen2.5-7B (vLLM) & 1.94 & 3.90 & 13.99 & 14.71 & 19.16 & 30.21 \\
+    Oracle, Qwen2.5-7B & / & -- & -- & -- & -- & -- \\
+    Oracle, Claude~\cite{rafiee2026trqa} & / & 25.28 & 33.47 & 39.75 & 63.83 & 84.50 \\
+    Oracle, GPT-5.2~\cite{rafiee2026trqa} & / & 27.11 & 36.33 & 43.48 & 68.36 & 92.61 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

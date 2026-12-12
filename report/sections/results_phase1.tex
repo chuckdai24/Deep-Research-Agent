@@ -1,0 +1,11 @@
+% Section 5.1 (Phase 1 results). Numbers: README.md Step 1.1 / 1.2 (HF runs, jobs 12325041 and 12432387),
+% tables/table_phase1_retrieval.tex and tables/table_phase1_generation.tex; paper: TRQA Tables 4 and 8, Section 5.
+
+\subsection{Phase 1}
+\label{sec:results-phase1}
+
+\paragraph{Single-turn retrieval.} Table~\ref{tab:p1-retrieval} compares our retrieval results with Table~4 of TRQA~\cite{rafiee2026trqa}, which is computed on the full corpus. Our recall is within 0.52 points of the paper at every depth: slightly higher at R@3 (0.93 vs.\ 0.80) and slightly lower at R@10, R@100 and R@1000. Since the top-1000 passages of every question were pooled into the partial corpus, the paper notes that single-turn retrieval on the partial corpus is nearly identical to the full corpus; we did not trace the source of the remaining small differences. In both cases, Contriever finds about a quarter of the relevant entities in its top 1000 passages and fewer than 1\% in its top 3.
+
+\paragraph{End-to-end evaluation.} Table~\ref{tab:p1-generation} compares our answer accuracy with Table~8 of TRQA, which uses the same partial corpus but retrieves with E5. Our results are lower on every metric. For ReAct, EM is close to the paper (4.29 vs.\ 4.53), and the gap widens with the tolerance, up to 9.46 points at SM$_{90\%}$. For single-step retrieval, EM is 2.07 vs.\ 3.42 and SM$_{90\%}$ is 18.52 vs.\ 24.32. The lower scores are consistent with the weaker retriever: on TRQA-Wiki2, Contriever reaches 8.65\% recall at 100 and 26.82\% at 1000, compared with 23.23\% and 47.13\% for E5 (Table~4 of the paper). Other differences are the sampling parameters (Section~\ref{sec:setup}) and the fact that each of our results comes from a single run. As in the paper, ReAct outperforms single-step retrieval on all metrics.
+
+\paragraph{Agent behaviour.} With single-step retrieval, 581 of the 1258 outputs (46\%) contain no \texttt{<answer>} tag and are therefore scored as wrong, as in the official code. ReAct issues 2.67 \texttt{Search} calls and 4.59 LLM calls per question on average; it never reaches the limit of 20 rounds, and 6 questions are answered without any search. When the rankings of all its searches are merged, ReAct covers 33.77\% of the relevant entities within the top 1000, compared with 26.30\% when the original question is used once.

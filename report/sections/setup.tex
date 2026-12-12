@@ -1,0 +1,15 @@
+% Section 4 (Experimental Setup) for both phases. Replaces setup_phase1.tex.
+% Facts from src/dra/config.py, src/dra/llm_vllm.py, cluster/phase2_configs.sh, scripts/make_dev_subset.py.
+% TODO lines: Phase 2 choices not fixed yet (configurations on test, process metrics, significance test).
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Data.} All experiments use TRQA-Wiki2 and the partial Wikipedia corpus of 5.9M passages released with TRQA~\cite{rafiee2026trqa}. The corpus pools all relevant passages and the top-1000 passages of five retrievers for all TRQA-Wiki1 and TRQA-Wiki2 questions and for all sub-queries issued by the agents in the paper. Phase~1 and the final evaluation of Phase~2 use the 1258 test questions. To develop Phase~2 without touching the test set, we draw 400 questions from the validation set with a fixed seed (dev set); validation questions whose text also appears in the test set, or whose identifier is used by two different questions, are excluded.
+
+\paragraph{Retriever and reader.} Both phases retrieve with the authors' flat index of Contriever (\texttt{contriever-msmarco}) and the official query encoding, and generate with Qwen2.5-7B-Instruct with temperature 0.7 and at most 1024 new tokens. In Phase~1, as in the official code, we generate with HuggingFace transformers, which samples with the model's default generation configuration (top-$p$ 0.8, top-$k$ 20, repetition penalty 1.05).\footnote{The official code does not set these values, so the model's defaults apply; the paper reports top-$p$ 0.9.} In Phase~2 we generate with vLLM to reduce the run time; it samples with top-$p$ 1.0 and without top-$k$ or repetition penalty. Phase~2 configurations are therefore compared only with a ReAct baseline run with vLLM, not with the Phase~1 numbers. Each configuration is run once with seed 42.
+
+\paragraph{Compared systems.} In Phase~1, we compare single-step retrieval ($K{=}50$) and ReAct with Contriever against the E5 results in Table~8 of~\cite{rafiee2026trqa}, and the retrieval results of Contriever against Table~4 of~\cite{rafiee2026trqa}. In Phase~2, we compare the ReAct baseline with the configurations described in Section~\ref{sec:method-phase2}, each of which changes one component of the baseline. All configurations are run on the dev set; % TODO: which configurations are run on the test set.
+
+\paragraph{Evaluation metrics.} Following the paper, retrieval is measured by recall at depth $k$ with respect to the relevant entities. For ReAct, the rankings of all \texttt{Search} steps of a question are merged by rank, as in the official code. Answers are scored with Exact Match (EM) over normalized answers and Soft Match (SM$_{X\%}$): a numerical answer is correct if it is within $X\%$ of the gold answer; we report SM$_{10\%}$, SM$_{20\%}$, SM$_{50\%}$ and SM$_{90\%}$. An output without the required answer format counts as wrong.
+% TODO: Phase 2 process metrics (e.g. number of Search calls and LLM calls per question) and the significance test, if used.

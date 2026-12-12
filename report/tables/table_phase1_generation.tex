@@ -1,0 +1,20 @@
+% Table: Phase 1 end-to-end, laid out like TRQA Table 8 (DRA group first, then single-step retriever).
+% Ours: README.md Step 1.2, HF runs (jobs 12432387 ReAct, 12325041 single step), Contriever.
+% TRQA rows: TRQA Table 8 (Wiki2, partial corpus, E5). Needs booktabs. Place it in Section 5.1.
+\begin{table}[t]
+  \caption{End-to-end performance on TRQA-Wiki2 (partial corpus) with Qwen2.5-7B.}
+  \label{tab:p1-generation}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & EM & SM$_{10\%}$ & SM$_{20\%}$ & SM$_{50\%}$ & SM$_{90\%}$ \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textit{ReAct}} \\
+    TRQA~\cite{rafiee2026trqa} (E5) & 4.53 & 15.58 & 17.01 & 24.32 & 38.79 \\
+    Ours (Contriever)               & 4.29 & 13.28 & 14.31 & 19.24 & 29.33 \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textit{Single-step retrieval ($K{=}50$)}} \\
+    TRQA~\cite{rafiee2026trqa} (E5) & 3.42 & 7.00 & 8.82 & 14.47 & 24.32 \\
+    Ours (Contriever)               & 2.07 & 5.09 & 6.20 & 11.13 & 18.52 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -5,7 +5,8 @@ results/analysis, results/*.out). Retrieval: Contriever (official index) on the 
 Qwen2.5-7B-Instruct, fp16, seed 42. Each run folder has the per-question file (.jsonl: prediction, scores,
 reasoning path, shown passage ids), the summary (_summary.json: EM, SM 1/5/10/20/50/90 %, behaviour, entity
 recall) and the cluster job log (job_log.out: runtime, memory). "_mcnemar.md" = question-by-question comparison
-with an exact McNemar test (p-values uncorrected); "_per_question.csv" = both runs side by side.
+with an exact McNemar test (p-values uncorrected); "_per_question.csv" = both runs side by side. The report
+uses the official paired Wilcoxon signed-rank test instead (report/scripts/report_data.py).
 
 ## phase1/  Reproduction (compared with TRQA Tables 4 and 8)
 - 1_retrieval: single-turn retrieval recall R@3/10/100/1000 (Table 4).
@@ -30,4 +31,5 @@ memory_skip_redirect was resumed once (two job logs).
 
 ## phase2_rerank/  rerank (vs baseline)
 ReAct + cross-encoder/ms-marco-MiniLM-L-6-v2 re-ranking each Search's top 1000 (configuration `rerank` in
-cluster/phase2_configs.sh). Holm over its 7 tests vs baseline leaves all 7 significant.
+cluster/phase2_configs.sh). Paired Wilcoxon signed-rank test vs baseline (as the official
+significance_test.py, no correction): all 7 metrics (EM, SM 1/5/10/20/50/90) have p < 0.05.

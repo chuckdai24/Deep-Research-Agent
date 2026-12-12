@@ -217,20 +217,30 @@ Every script supports `-h`. Defaults are in `src/dra/config.py`; every run write
 ├── src/dra/                 Library code (installed as package `dra`)
 │   ├── config.py            Paths and default hyperparameters
 │   ├── data.py              Queries, qrels, corpus, TREC run files
-│   ├── retrieval/           Contriever encoder and FAISS retriever
+│   ├── retrieval/           Contriever, BM25 (rank fusion), cross-encoder re-ranker
 │   ├── evaluation.py        Entity-level Recall@k, official answer metric
-│   ├── prompts.py           Prompt templates (copied from the official code)
-│   ├── llm.py               Reader loading, generation, answer parsing
+│   ├── prompts.py           Prompt templates (official ones, plus the Phase 2 additions)
+│   ├── llm.py, llm_vllm.py  Reader: Hugging Face and vLLM backends
 │   └── methods/             One module per QA method (single_retrieval.py, react.py)
 ├── scripts/01–05            One entry point per pipeline step
-├── scripts/compare_runs.py  Per-question comparison of two ReAct results files
-├── scripts/make_dev_subset.py  Draws the dev subset below
+├── scripts/*.py             Analysis of the results (bottleneck_table, analysis_tables, compare_runs, ...)
+│                            and one-off tools (make_dev_subset, vllm_test)
 ├── dev/                     Dev subset: 400 Wiki2 validation questions and their qrels
-├── cluster/                 csedu environment, setup and SLURM job scripts
+├── cluster/                 csedu cluster: environment, setup, SLURM job scripts, Phase 2 configurations
+├── cloud/                   AutoDL: setup and the runner for the Phase 2 dev runs
 ├── tests/                   Unit tests (no corpus, index or GPU needed)
 ├── external/total-recall-qa Official repository (git submodule, not modified)
 ├── runs/                    Retrieval run files (intermediate, not tracked by git)
-└── results/                 Evaluation, generated answers and logs (tracked by git)
+├── results/                 Results (tracked by git)
+│   ├── cluster_test1258/    Test set (1258 questions), cluster runs used in the report
+│   ├── autodl_dev400/       Dev set (400 questions), AutoDL runs, one folder per configuration
+│   └── generation/, logs/,  Raw outputs and logs as written by the jobs
+│       analysis/, *.out
+└── report/                  Everything for the paper
+    ├── scripts/             report_data.py (every number and generated table), figure scripts
+    ├── report_data.md       All numbers of the report with their source files (generated)
+    ├── tables/, figures/    LaTeX tables and figures
+    └── sections/            Draft LaTeX sections
 ```
 
 Steps exchange data through files in `runs/` and `results/` (retrieval results are TREC run files in `runs/`),
@@ -471,20 +481,30 @@ python scripts/05_generate_answers.py --method react   # ReAct，运行中检索
 ├── src/dra/                 库代码（安装为 `dra` 包）
 │   ├── config.py            路径与默认超参数
 │   ├── data.py              题目、qrels、语料、TREC run 文件
-│   ├── retrieval/           Contriever 编码器与 FAISS 检索
+│   ├── retrieval/           Contriever、BM25（排名融合）、交叉编码器重排
 │   ├── evaluation.py        实体级 Recall@k、官方答案判分
-│   ├── prompts.py           prompt 模板（取自官方代码）
-│   ├── llm.py               阅读器加载、生成、答案解析
+│   ├── prompts.py           prompt 模板（官方原文，加上 Phase 2 新增的部分）
+│   ├── llm.py, llm_vllm.py  阅读器：Hugging Face 和 vLLM 两种后端
 │   └── methods/             每种问答方法一个模块（single_retrieval.py、react.py）
 ├── scripts/01–05            每个流程步骤一个入口脚本
-├── scripts/compare_runs.py  逐题比较两个 ReAct 结果文件
-├── scripts/make_dev_subset.py  抽取下面的 dev 子集
+├── scripts/*.py             结果分析（bottleneck_table、analysis_tables、compare_runs 等）
+│                            和一次性工具（make_dev_subset、vllm_test）
 ├── dev/                     dev 子集：400 道 Wiki2 验证集题目及其 qrels
-├── cluster/                 csedu 环境、安装与 SLURM 作业脚本
+├── cluster/                 csedu 集群：环境、安装、SLURM 作业脚本、Phase 2 配置
+├── cloud/                   AutoDL：安装和 Phase 2 dev 运行脚本
 ├── tests/                   单元测试（不需要语料、索引或 GPU）
 ├── external/total-recall-qa 官方仓库（git submodule，不修改）
 ├── runs/                    检索 run 文件（中间数据，不进 git）
-└── results/                 评估结果、生成答案和日志（进 git）
+├── results/                 结果（进 git）
+│   ├── cluster_test1258/    测试集（1258 题），报告用到的集群运行
+│   ├── autodl_dev400/       dev 集（400 题），AutoDL 运行，每个配置一个文件夹
+│   └── generation/, logs/,  作业直接写出的原始输出和日志
+│       analysis/, *.out
+└── report/                  论文用的所有东西
+    ├── scripts/             report_data.py（所有数字和生成的表格）、画图脚本
+    ├── report_data.md       报告里的全部数字及其来源文件（自动生成）
+    ├── tables/, figures/    LaTeX 表格和图
+    └── sections/            LaTeX 各节草稿
 ```
 
 各步骤通过 `runs/` 和 `results/` 里的文件衔接（检索结果是 `runs/` 里的 TREC run 文件），

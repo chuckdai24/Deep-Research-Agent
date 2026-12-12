@@ -1,0 +1,13 @@
+% Section 3.1 (Phase 1): what the systems do and how we handled the low-resource constraints (template TODO).
+% Data, settings and metrics are in Section 4 (report/sections/setup_phase1.tex).
+
+\subsection{Phase 1}
+\label{sec:method-phase1}
+
+We reproduce the Wiki2 results of TRQA~\cite{rafiee2026trqa} for our assigned retriever, Contriever~\cite{izacard2022contriever}, using the official implementation. We evaluate Contriever as a single-turn retriever on the original questions and use it as the retriever of two answer generation pipelines: single-step retrieval with $K{=}50$ passages and the ReAct deep research agent~\cite{yao2023react}.
+
+\paragraph{Single-step retrieval.} The question is used once as the query and the top 50 retrieved passages are prepended to the prompt. The model is instructed to give its final answer inside \texttt{<answer>} tags.
+
+\paragraph{ReAct.} The model alternates between a thought and one of three actions: \texttt{Search}, which issues a query, \texttt{Lookup}, which looks up a keyword, and \texttt{Finish}, which gives the answer. For every \texttt{Search}, the top three retrieved passages are returned to the model as the observation. The agent stops when it calls \texttt{Finish}, or is forced to answer after 20 rounds.
+
+\paragraph{Low-resource setup.} All experiments run on a shared university cluster whose GPU nodes have NVIDIA RTX 2080 Ti cards with 11\,GB of memory; a job may use at most two GPUs and about 30\,GB of CPU memory. We made no changes to the model architecture and used no quantization. The only change to the official hyperparameters is the number format: the 2080 Ti does not support bf16, so the reader runs in fp16. In fp16 the 7B model needs about 15\,GB, so its layers are split over two GPUs. To avoid encoding the corpus ourselves, we use the partial corpus and the authors' pre-built Contriever index (18\,GB), which is searched exactly on the CPU; for ReAct, the index and the reader are loaded in the same job, because every \texttt{Search} is answered during generation. Single-step retrieval took 3.3\,s and ReAct 23.0\,s per question (1\,h\,17\,min and 8\,h\,08\,min for the 1258 questions).

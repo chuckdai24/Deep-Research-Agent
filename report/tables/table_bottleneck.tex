@@ -1,0 +1,22 @@
+% Table: where the relevant entities of the ReAct baseline end up (test, vLLM baseline, job 12642650).
+% Official entity recall (TRQA), averaged over questions. Retrieved = entity_recall (all) of the merged ranking,
+% i.e. the union of the top 1000 of every Search (41.11); shown = the same recall computed on the passages shown
+% to the model in all Search observations (1.94; scripts/analysis_tables.py, table C).
+% Source: docs/results_test.md section 1.3 (merged recall) and section 2 (shown recall). Needs booktabs.
+\begin{table}[t]
+  \caption{Where the relevant entities end up in the ReAct baseline (TRQA-Wiki2 test, entity recall averaged over questions).}
+  \label{tab:bottleneck}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Relevant entities & \% \\
+    \midrule
+    Not in the top 1000 of any Search & 58.89 \\
+    Retrieved (top 1000 of some Search) but never shown & 39.17 \\
+    Shown to the model (top 3 of a Search) & 1.94 \\
+    \midrule
+    Relevant entities per question & 9.0 \\
+    Relevant entities shown per question & 0.12 \\
+    Precision of the shown passages (\%) & 1.57 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
