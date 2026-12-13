@@ -34,3 +34,17 @@ memory_skip_redirect was resumed once (two job logs).
 ReAct + cross-encoder/ms-marco-MiniLM-L-6-v2 re-ranking each Search's top 1000 (configuration `rerank` in
 cluster/phase2_configs.sh). Paired Wilcoxon signed-rank test vs baseline (as the official
 significance_test.py, no correction): all 7 metrics (EM, SM 1/5/10/20/50/90) have p < 0.05.
+
+## phase2_rerank_topk10/  rerank_topk10 (job 12714368)
+rerank with 10 shown passages per Search instead of 3 (configuration `rerank_topk10`). Paired Wilcoxon
+signed-rank test: vs baseline all 7 metrics p < 0.05 except SM5 (p = 0.07); vs rerank SM90 p = 0.006 (lower),
+accumulated recall p < 0.05 (higher), the other metrics not significant.
+
+## phase2_rerank_topk10_compress_cumulative/  rerank_topk10_compress_cumulative (job 12732941)
+rerank_topk10 + cumulative compression: one list of facts, updated by the LLM after every Search (configuration
+`rerank_topk10_compress_cumulative`). Paired Wilcoxon signed-rank test: vs baseline all 7 metrics p < 0.05; vs
+rerank EM p = 0.26, SM 1/5/10/20/50/90 p < 0.05; vs rerank_topk10 EM p = 0.053, SM 1/5/10/20/50/90 p < 0.05,
+accumulated recall p = 0.18.
+
+## oracle_react/  oracle_react (job 12722316)
+ReAct given all relevant passages of the question, at most 50 (prompt in report appendix A.5). Not tested.

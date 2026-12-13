@@ -10,10 +10,15 @@
   生成的图（PDF 用于报告，PNG 用于预览）。
 - `tables/` — tables (LaTeX, `\input` them in the paper).
   表格（LaTeX，在论文里用 \input 引入）。
-- `sections/` — draft text of report sections (LaTeX).
-  报告各节的草稿（LaTeX）。
+- `sections/` — LaTeX of report sections. `appendix_full.tex` is the complete appendix with all tables pasted in
+  (copy it into the paper as it is); `appendix_prompts.tex` is the same appendix with the tables `\input` from
+  `tables/`. The other files are early drafts; the paper text itself is written in the online editor.
+  报告各节的 LaTeX。`appendix_full.tex` 是完整附录，表格已直接写在文件里（原样复制进论文）；`appendix_prompts.tex`
+  是同一附录，表格用 `\input` 从 `tables/` 引入。其他文件是早期草稿，论文正文在在线编辑器里写。
+- `references.bib` — all bibliography entries used by the paper (copy the whole file into the paper's .bib).
+  论文用到的全部参考文献（整个文件复制到论文的 .bib）。
 
 Regenerate a figure from the repo root / 在仓库根目录重新生成，例如:
 
-    python report/scripts/report_data.py       # report_data.md, table_dev/behaviour/coverage/combos
+    python report/scripts/report_data.py       # report_data.md and every table in tables/ except phase1
     python report/scripts/fig_bottlenecks.py   # three bottlenecks (concept)

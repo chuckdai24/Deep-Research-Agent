@@ -42,6 +42,7 @@ For reference: official entity recall (%) of the merged ranking of all Search st
 |---|---|---|---|---|---|---|---|---|
 | dev | baseline | 4.25 | 9.00 | 11.00 | 11.50 | 12.50 | 17.00 | 28.25 |
 | test | baseline | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
+| test | oracle_react | 21.70 | 25.83 | 27.42 | 29.65 | 36.57 | 59.22 | 86.96 |
 | dev | oracle_single (official) | 2.50 | 5.00 | 5.25 | 5.50 | 6.00 | 11.50 | 15.75 |
 | dev | oracle_single (lenient) | 17.75 | 22.25 | 23.25 | 23.75 | 29.25 | 59.75 | 94.00 |
 | paper | Oracle & Claude 4.5 (Table 5, full corpus) | 25.28 | - | - | 33.47 | 39.75 | 63.83 | 84.50 |
@@ -49,33 +50,78 @@ For reference: official entity recall (%) of the merged ranking of all Search st
 
 oracle_react: all relevant passages (at most 50) in ReAct's Observation 1, answer with Finish. oracle_single lenient: answer taken without the `<answer>` tag. Source of oracle_single: `results/autodl_dev400/0_diagnosis/oracle_single/dev_oracle_single_summary.json`.
 
-## 5. Phase 2 on test: accuracy and paired Wilcoxon vs baseline
+## 5. Phase 2 on test: accuracy, accumulated recall and paired Wilcoxon
 
-| config | EM | SM1 | SM5 | SM10 | SM20 | SM50 | SM90 |
-|---|---|---|---|---|---|---|---|
-| baseline | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 |
-| rerank | 5.96 | 12.24 | 15.42 | 16.38 | 17.49 | 24.96 | 43.16 |
+| config | EM | SM1 | SM5 | SM10 | SM20 | SM50 | SM90 | Accum. |
+|---|---|---|---|---|---|---|---|---|
+| baseline | 3.90 | 9.70 | 13.59 | 13.99 | 14.71 | 19.16 | 30.21 | 1.94 |
+| rerank | 5.96 | 12.24 | 15.42 | 16.38 | 17.49 | 24.96 | 43.16 | 5.01 |
+| rerank_topk10 | 5.41 | 11.37 | 14.94 | 15.90 | 17.81 | 26.47 | 38.87 | 9.60 |
+| rerank_topk10_compress_cumulative | 6.76 | 13.99 | 17.09 | 18.28 | 20.99 | 32.67 | 54.05 | 8.97 |
 
-Paired Wilcoxon signed-rank p (two-sided, vs baseline; official significance_test.py, no correction) and the 95% bootstrap CI of the difference in points:
+Paired Wilcoxon signed-rank p (two-sided; official significance_test.py, no correction) and the 95% bootstrap CI of the difference in points, for the planned comparisons (TEST_COMPARISONS):
 
-| config | metric | p | significant (0.05) | 95% CI of diff |
+| comparison | metric | p | significant (0.05) | 95% CI of diff |
 |---|---|---|---|---|
-| rerank | EM | 0.0012 | yes | [+0.79, +3.34] |
-| rerank | SM1 | 0.0008 | yes | [+1.03, +4.05] |
-| rerank | SM5 | 0.0126 | yes | [+0.40, +3.26] |
-| rerank | SM10 | 0.0020 | yes | [+0.87, +3.90] |
-| rerank | SM20 | 0.0005 | yes | [+1.19, +4.37] |
-| rerank | SM50 | 0.0000 | yes | [+3.74, +7.95] |
-| rerank | SM90 | 0.0000 | yes | [+10.02, +15.98] |
+| rerank vs baseline | EM | 0.0012 | yes | [+0.79, +3.34] |
+| rerank vs baseline | SM1 | 0.0008 | yes | [+1.03, +4.05] |
+| rerank vs baseline | SM5 | 0.0126 | yes | [+0.40, +3.26] |
+| rerank vs baseline | SM10 | 0.0020 | yes | [+0.87, +3.90] |
+| rerank vs baseline | SM20 | 0.0005 | yes | [+1.19, +4.37] |
+| rerank vs baseline | SM50 | 0.0000 | yes | [+3.74, +7.95] |
+| rerank vs baseline | SM90 | 0.0000 | yes | [+10.02, +15.98] |
+| rerank vs baseline | Accum. | 0.0000 | yes |  |
+| rerank_topk10 vs rerank | EM | 0.4189 | no | [-1.91, +0.79] |
+| rerank_topk10 vs rerank | SM1 | 0.2784 | no | [-2.46, +0.72] |
+| rerank_topk10 vs rerank | SM5 | 0.5403 | no | [-1.99, +1.03] |
+| rerank_topk10 vs rerank | SM10 | 0.5563 | no | [-2.07, +1.11] |
+| rerank_topk10 vs rerank | SM20 | 0.7216 | no | [-1.43, +2.07] |
+| rerank_topk10 vs rerank | SM50 | 0.2012 | no | [-0.79, +3.82] |
+| rerank_topk10 vs rerank | SM90 | 0.0062 | yes | [-7.39, -1.27] |
+| rerank_topk10 vs rerank | Accum. | 0.0000 | yes |  |
+| rerank_topk10 vs baseline | EM | 0.0134 | yes | [+0.32, +2.70] |
+| rerank_topk10 vs baseline | SM1 | 0.0294 | yes | [+0.16, +3.18] |
+| rerank_topk10 vs baseline | SM5 | 0.0747 | no | [-0.16, +2.78] |
+| rerank_topk10 vs baseline | SM10 | 0.0153 | yes | [+0.32, +3.50] |
+| rerank_topk10 vs baseline | SM20 | 0.0004 | yes | [+1.43, +4.85] |
+| rerank_topk10 vs baseline | SM50 | 0.0000 | yes | [+5.09, +9.62] |
+| rerank_topk10 vs baseline | SM90 | 0.0000 | yes | [+5.64, +11.61] |
+| rerank_topk10 vs baseline | Accum. | 0.0000 | yes |  |
+| rerank_topk10_compress_cumulative vs rerank | EM | 0.2575 | no | [-0.56, +2.15] |
+| rerank_topk10_compress_cumulative vs rerank | SM1 | 0.0247 | yes | [+0.24, +3.26] |
+| rerank_topk10_compress_cumulative vs rerank | SM5 | 0.0294 | yes | [+0.16, +3.18] |
+| rerank_topk10_compress_cumulative vs rerank | SM10 | 0.0209 | yes | [+0.32, +3.58] |
+| rerank_topk10_compress_cumulative vs rerank | SM20 | 0.0002 | yes | [+1.67, +5.33] |
+| rerank_topk10_compress_cumulative vs rerank | SM50 | 0.0000 | yes | [+5.33, +10.17] |
+| rerank_topk10_compress_cumulative vs rerank | SM90 | 0.0000 | yes | [+7.87, +13.91] |
+| rerank_topk10_compress_cumulative vs rerank | Accum. | 0.0000 | yes |  |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | EM | 0.0527 | no | [+0.00, +2.70] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM1 | 0.0017 | yes | [+0.95, +4.29] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM5 | 0.0090 | yes | [+0.56, +3.74] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM10 | 0.0062 | yes | [+0.72, +4.13] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM20 | 0.0016 | yes | [+1.19, +5.17] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM50 | 0.0000 | yes | [+3.58, +8.90] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | SM90 | 0.0000 | yes | [+12.08, +18.28] |
+| rerank_topk10_compress_cumulative vs rerank_topk10 | Accum. | 0.1754 | no |  |
+| rerank_topk10_compress_cumulative vs baseline | EM | 0.0000 | yes | [+1.67, +4.13] |
+| rerank_topk10_compress_cumulative vs baseline | SM1 | 0.0000 | yes | [+2.78, +5.88] |
+| rerank_topk10_compress_cumulative vs baseline | SM5 | 0.0000 | yes | [+1.99, +4.93] |
+| rerank_topk10_compress_cumulative vs baseline | SM10 | 0.0000 | yes | [+2.78, +5.88] |
+| rerank_topk10_compress_cumulative vs baseline | SM20 | 0.0000 | yes | [+4.53, +8.11] |
+| rerank_topk10_compress_cumulative vs baseline | SM50 | 0.0000 | yes | [+11.05, +15.90] |
+| rerank_topk10_compress_cumulative vs baseline | SM90 | 0.0000 | yes | [+20.67, +26.95] |
+| rerank_topk10_compress_cumulative vs baseline | Accum. | 0.0000 | yes |  |
 
 ## 6. Phase 2 on test: mechanism
 
-| config | relevant entities shown/q | entity precision % |
+| config | relevant entities shown/q | passage precision % (per question) |
 |---|---|---|
-| baseline | 0.12 | 2.52 |
-| rerank | 0.33 | 7.59 |
+| baseline | 0.12 | 1.40 |
+| rerank | 0.33 | 4.80 |
+| rerank_topk10 | 0.66 | 3.35 |
+| rerank_topk10_compress_cumulative | 0.63 | 3.28 |
 
-Sources: `results/cluster_test1258/baseline/test_baseline.jsonl`, `results/cluster_test1258/phase2_rerank/test_rerank.jsonl`.
+Sources: `results/cluster_test1258/baseline/test_baseline.jsonl`, `results/cluster_test1258/phase2_rerank/test_rerank.jsonl`, `results/cluster_test1258/phase2_rerank_topk10/test_rerank_topk10.jsonl`, `results/cluster_test1258/phase2_rerank_topk10_compress_cumulative/test_rerank_topk10_compress_cumulative.jsonl`.
 
 ## 7. Phase 2 on dev: all configurations by group
 
@@ -101,7 +147,7 @@ Paired Wilcoxon p vs the group's reference (no correction, as the official code)
 | topk10 | 3.50 | 7.50 | 9.50 | 9.75 | 11.00 | 18.00 | 29.75 | none |
 | skip_passage | 2.25 | 8.00 | 10.00 | 10.50 | 11.75 | 17.00 | 29.00 | EM |
 
-### Easing evidence aggregation (vs baseline)
+### Supporting evidence aggregation (vs baseline)
 
 | config | EM | SM1 | SM5 | SM10 | SM20 | SM50 | SM90 | p < 0.05 |
 |---|---|---|---|---|---|---|---|---|
@@ -129,5 +175,4 @@ Sources: `results/autodl_dev400/0_diagnosis/oracle_single/dev_oracle_single.json
 
 ## Missing (not in the repository yet)
 
-- results/cluster_test1258/phase2_rerank_topk10/test_rerank_topk10.jsonl
-- results/cluster_test1258/oracle_react/test_oracle_react.jsonl
+- none

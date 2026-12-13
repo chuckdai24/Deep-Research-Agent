@@ -2,23 +2,24 @@
 % Dev set (400 questions); paired Wilcoxon signed-rank test against baseline (official significance_test.py),
 % on per-question recall values and 0/1 correctness, no correction.
 % \rlap keeps the significance mark out of the column width, so the numbers stay aligned.
+% Dagger: p < 0.05 against rerank, only for: rerank_topk10.
 % R@k: official entity recall (%) of the merged ranking of all searches (top 1000 per search, after
 % re-ranking where used, interleaved; record fields entity_recall@k).
 \begin{table}[t]
-  \caption{Entity recall (\%) of the merged ranking of all searches (R@$k$) for the entity exposure configurations, dev set (400 questions). Only re-ranking changes the ranking; with top-$k$ and skipping, R@$k$ differs only because the agent issues different queries. $^{*}$~$p<0.05$ against the baseline (paired Wilcoxon signed-rank test).}
+  \caption{Entity recall (\%) of the merged ranking of all searches (R@$k$) for the entity exposure configurations, dev set (400 questions). Only re-ranking changes the ranking; with top-$k$ and skipping, R@$k$ differs only because the agent issues different queries. $^{*}$~$p<0.05$ against the baseline (paired Wilcoxon signed-rank test). $^{\dagger}$~$p<0.05$ against re-ranking alone.}
   \label{tab:exposure-ranking}
-  \providecommand{\sig}{\rlap{$^{*}$}}
   \footnotesize
   \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}lrrrr@{\hspace{6pt}}}
+  \begin{tabular}{@{}lrrrr@{\hspace{8pt}}}
     \toprule
     & R@3 & R@10 & R@100 & R@1000 \\
     \midrule
-    ReAct baseline       & 1.47       & 3.14       & 12.80      & 32.89      \\
-    + rerank             & 2.78\sig   & 7.19\sig   & 22.37\sig  & 36.12\sig  \\
-    + top-5              & 1.05       & 2.36\sig   & 11.55      & 32.26      \\
-    + top-10             & 1.30       & 2.91       & 11.63      & 33.02      \\
-    + skip seen passages & 1.25       & 2.70       & 13.13      & 33.61      \\
+    ReAct baseline       & 1.47                      & 3.14                      & 12.80                     & 32.89                     \\
+    + top-5              & 1.05                      & 2.36\rlap{$^{*}$}         & 11.55                     & 32.26                     \\
+    + top-10             & 1.30                      & 2.91                      & 11.63                     & 33.02                     \\
+    + skip seen passages & 1.25                      & 2.70                      & 13.13                     & 33.61                     \\
+    + rerank             & 2.78\rlap{$^{*}$}         & 7.19\rlap{$^{*}$}         & 22.37\rlap{$^{*}$}        & 36.12\rlap{$^{*}$}        \\
+    + rerank, top-10     & 3.35\rlap{$^{*\dagger}$}  & 8.40\rlap{$^{*\dagger}$}  & 21.80\rlap{$^{*}$}        & 35.83\rlap{$^{*}$}        \\
     \bottomrule
   \end{tabular}
 \end{table}

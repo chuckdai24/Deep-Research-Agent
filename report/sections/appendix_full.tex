@@ -1,0 +1,256 @@
+\appendix
+
+\lstdefinestyle{prompt}{basicstyle=\ttfamily\footnotesize, columns=fullflexible, breaklines=true,
+  breakindent=0pt, frame=single, framesep=4pt, xleftmargin=4pt, xrightmargin=4pt, aboveskip=6pt,
+  belowskip=6pt}
+
+\section{Prompts}
+\label{app:prompts}
+
+All runs start from the official ReAct prompt of TRQA~\cite{rafiee2026trqa}. With all modifications switched off, the
+prompt is exactly the official one. Figure~\ref{fig:prompt-layout} shows where each modification acts:
+retrieval-side modifications (rank fusion, reranking, top-$k$, skipping) only change which passages appear in an
+observation; the others add text to the prompt or replace the passages by the output of an extra LLM call.
+
+\begin{figure}[h]
+\begin{lstlisting}[style=prompt]
+Solve a question answering task with interleaving Thought, Action, Observation steps.
+... (official instruction, A.1)
+[seen-document memory: one sentence inserted here]
+Here are some examples.
+... (six official examples)
+Question: {question}
+Thought 1: ...
+Action 1: Search[...]
+Observation 1: Doc 1 (Title: ...) ...  Doc 2 ...  Doc 3 ...
+   [rank fusion / rerank: which passages | top-k: how many | skip: no passage shown before]
+   [step compression: the passages are replaced by the compression output]
+   [cumulative compression: "Knowledge updated." instead of the passages]
+Thought 2: ...  Action 2: ...  Observation 2: ...
+...
+[seen-document memory: memory block, once a document has been shown]
+[cumulative compression: "Knowledge so far:" + knowledge]
+[stagnation controller: instruction, only in the call after a search without a new document]
+Thought N:
+\end{lstlisting}
+\caption{Layout of the ReAct prompt of one LLM call and where each modification acts (in brackets).}
+\label{fig:prompt-layout}
+\end{figure}
+
+\subsection{Official ReAct instruction}
+\begin{lstlisting}[style=prompt]
+Solve a question answering task with interleaving Thought, Action, Observation steps.
+Thought can reason about the current situation, and Action can be three types:
+(1) Search[entity], which searches the exact entity on Wikipedia and returns the first paragraph if it exists. If not, it will return some similar entities to search.
+(2) Lookup[keyword], which returns the next sentence containing keyword in the current passage.
+(3) Finish[answer], which returns the answer and finishes the task.
+Here are some examples.
+\end{lstlisting}
+
+\subsection{Seen-document memory}
+Sentence inserted into the instruction before ``Here are some examples.'':
+\begin{lstlisting}[style=prompt]
+Memory repeats the question and lists the documents already found.
+\end{lstlisting}
+Block appended to the end of every prompt once a document has been shown (\texttt{\{titles\}}: the titles of all
+documents shown so far, separated by semicolons):
+\begin{lstlisting}[style=prompt]
+Memory:
+Question: {question}
+Documents found: {titles}
+Search for other relevant documents that are not listed above yet.
+\end{lstlisting}
+
+\subsection{Stagnation controller}
+Appended to the end of the prompt of the next call after a search that shows no new document:
+\begin{lstlisting}[style=prompt]
+Your last search returned no new documents.
+Do not repeat or paraphrase earlier queries.
+Before answering, try ONE different search that could reveal documents not yet seen, for example:
+- search a different part of the question's condition,
+- use a synonym, a related category, or a list-style query (e.g. "list of ..."),
+- narrow down to a sub-group (a time period, a region, a type).
+\end{lstlisting}
+
+\subsection{Compression}
+After every search, one extra call of the same model receives one of the following prompts. In step compression
+its output replaces the passages in the observation. In cumulative compression its output becomes the new
+knowledge (\texttt{\{knowledge\}}, empty before the first search), appended to the end of the ReAct prompt after
+``\texttt{Knowledge so far:}'', while the observation only reads ``\texttt{Knowledge updated.}''.
+
+\emph{Step compression:}
+\begin{lstlisting}[style=prompt]
+Question: {question}
+Passages:
+{passages}List every fact in these passages about the entities, titles or conditions in the question (names, titles,
+numbers, dates, places), one fact per line, starting each line with the document title in brackets.
+Include a fact even if it answers only part of the question. Keep all names, numbers, dates and units exactly
+as written. Do not answer the question and do not judge whether the information is enough.
+If no passage mentions anything from the question, write "No relevant information."
+\end{lstlisting}
+
+\emph{Cumulative compression:}
+\begin{lstlisting}[style=prompt]
+Question: {question}
+Known facts:
+{knowledge}
+New passages:
+{passages}Update the known facts with the new passages. Keep every known fact. Add every fact in the new passages
+about the entities, titles or conditions in the question (names, titles, numbers, dates, places), one fact per
+line, starting each line with the document title in brackets. Include a fact even if it answers only part of the
+question. Keep all names, numbers, dates and units exactly as written. Do not answer the question, do not count
+or conclude, and do not judge whether the information is enough. Output only the list of facts.
+\end{lstlisting}
+
+\emph{Example outputs.} The following outputs, copied verbatim from two dev questions, illustrate the format.
+For step compression, the output after the second search for ``How many literary works that are novels were
+written by Douglas Anthony Cooper?'' (gold answer 3). The model labels the facts with the passage number instead
+of the title in brackets; the last fact is the one the agent answers from.
+\begin{lstlisting}[style=prompt]
+Doc 1
+Douglas Anthony Cooper wrote Amnesia.
+Doc 2
+Douglas Anthony Cooper wrote Delirium.
+Doc 2
+Douglas Anthony Cooper wrote Milrose Munce and the Den of Professional Help.
+Doc 2
+Douglas Anthony Cooper wrote Galunker.
+Doc 2
+Douglas Anthony Cooper has published three novels.
+\end{lstlisting}
+For cumulative compression (here with re-ranking and ten passages per search), the knowledge after the second
+search for ``What is the minimum duration in minutes among 1980s comedy films set in Florence?'' (gold answer 91).
+The facts about \emph{West of Paperino} found in the first search are kept, and the new facts are added. Only one
+of the two relevant films is found; its duration happens to be the minimum.
+\begin{lstlisting}[style=prompt]
+[Doc 1] "Jo Jo Dancer, Your Life Is Calling" (1986) - biographical comedy drama film
+[Doc 1] "Just Us" (1986) - Australian romantic crime film
+[Doc 1] "The Killer is Still Among Us" (1986) - Italian crime horror film
+[Doc 2] The film is set in 15th-century Florence.
+[Doc 3] A modernized remake of Claude Fournier's influential 1970 comedy film "Two Women in Gold"
+[Doc 4] West of Paperino runtime: 91 minutes
+[Doc 4] West of Paperino is set in Florence, Tuscany, with some scenes shot in Prato.
+[Doc 5] Florence has been a setting for numerous works of fiction and movies.
+\end{lstlisting}
+
+\subsection{Oracle (diagnosis)}
+\label{app:oracle}
+The first round is written for the model and no search is run: the thought ``\texttt{I need to find the documents
+relevant to the question.}'', the action \texttt{Search[\{question\}]}, and Observation~1 holding the relevant
+passages (at most 50). The following reminder is then added before ``\texttt{Thought 2:}'':
+\begin{lstlisting}[style=prompt]
+All documents relevant to the question are given in Observation 1 above; no more searching is needed.
+Question: {question}
+Using only these documents, write your reasoning in Thought 2, then give the final answer as Action 2: Finish[answer].
+\end{lstlisting}
+
+\section{Additional results}
+\label{app:results}
+
+Table~\ref{tab:dev} lists the end-to-end performance of all configurations on the dev set,
+Table~\ref{tab:behaviour} how the agent behaves in each of them, and Table~\ref{tab:exposure-ranking} the
+R@$k$ of the merged ranking for the entity exposure configurations. Table~\ref{tab:oracle} gives the oracle
+diagnosis on the test set.
+
+\begin{table}[tbp]
+  \caption{Oracle diagnosis on the test set (1258 questions): all relevant passages (at most 50) are given to the model in the first observation (Appendix~\ref{app:oracle}). Prompt: mean tokens of the final prompt.}
+  \label{tab:oracle}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    & Prompt & \shortstack{Accum.\\recall} & EM & SM$_{10\%}$ & SM$_{20\%}$ & SM$_{50\%}$ & SM$_{90\%}$ \\
+    \midrule
+    ReAct baseline & 2{,}950 & 1.94 & 3.90 & 13.99 & 14.71 & 19.16 & 30.21 \\
+    Oracle         & 4{,}148 & 99.26 & 21.70 & 29.65 & 36.57 & 59.22 & 86.96 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+  \caption{Entity recall (\%) of the merged ranking of all searches (R@$k$) for the entity exposure configurations, dev set (400 questions). Only re-ranking changes the ranking; with top-$k$ and skipping, R@$k$ differs only because the agent issues different queries. $^{*}$~$p<0.05$ against the baseline (paired Wilcoxon signed-rank test). $^{\dagger}$~$p<0.05$ against re-ranking alone.}
+  \label{tab:exposure-ranking}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}lrrrr@{\hspace{8pt}}}
+    \toprule
+    & R@3 & R@10 & R@100 & R@1000 \\
+    \midrule
+    ReAct baseline       & 1.47                      & 3.14                      & 12.80                     & 32.89                     \\
+    + top-5              & 1.05                      & 2.36\rlap{$^{*}$}         & 11.55                     & 32.26                     \\
+    + top-10             & 1.30                      & 2.91                      & 11.63                     & 33.02                     \\
+    + skip seen passages & 1.25                      & 2.70                      & 13.13                     & 33.61                     \\
+    + rerank             & 2.78\rlap{$^{*}$}         & 7.19\rlap{$^{*}$}         & 22.37\rlap{$^{*}$}        & 36.12\rlap{$^{*}$}        \\
+    + rerank, top-10     & 3.35\rlap{$^{*\dagger}$}  & 8.40\rlap{$^{*\dagger}$}  & 21.80\rlap{$^{*}$}        & 35.83\rlap{$^{*}$}        \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table*}[tp]
+  \caption{End-to-end performance of the Phase~2 configurations on the dev set (400 questions). $^{*}$~$p<0.05$ against the ReAct baseline (paired Wilcoxon signed-rank test).}
+  \label{tab:dev}
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & EM & SM$_{10\%}$ & SM$_{20\%}$ & SM$_{50\%}$ & SM$_{90\%}$ \\
+    \midrule
+    ReAct baseline & 4.25 & 11.50 & 12.50 & 17.00 & 28.25 \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textit{Increasing retrieval coverage}} \\
+    + seen-document memory & 3.25 & 10.50 & 11.50 & 16.75 & 32.25 \\
+    + stagnation controller & 2.25$^{*}$ & 12.00 & 12.75 & 17.50 & 32.75 \\
+    + rank fusion & 2.75 & 10.25 & 11.25 & 17.50 & 36.25$^{*}$ \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textit{Improving entity exposure}} \\
+    Rerank & 4.50 & 12.50 & 14.00 & 22.00$^{*}$ & 43.75$^{*}$ \\
+    Top-5 & 2.75 & 9.50 & 10.00$^{*}$ & 14.50 & 25.25 \\
+    Top-10 & 3.50 & 9.75 & 11.00 & 18.00 & 29.75 \\
+    Skip seen passages & 2.25$^{*}$ & 10.50 & 11.75 & 17.00 & 29.00 \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textit{Supporting evidence aggregation}} \\
+    + step compression & 2.75 & 11.00 & 11.75 & 16.75 & 34.75$^{*}$ \\
+    + cumulative compression & 3.75 & 11.50 & 13.00 & 20.50$^{*}$ & 35.75$^{*}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{table*}[tp]
+  \caption{Behaviour of the agent on the dev set (400 questions), means per question unless stated. Searches; LLM calls (including compression calls); Iter./Len.: questions stopped by the iteration limit (20) or the prompt-length limit (11{,}000 tokens), where the answer is forced; Accum.: accumulated recall (\%) of all intermediate retrieval steps; Rel.: relevant entities shown; Prec.: precision (\%) of the shown passages, i.e.\ share of the distinct passages shown that are relevant; Prompt: tokens in the last prompt of the agent, from which the answer is given.}
+  \label{tab:behaviour}
+  \begin{tabular}{@{}lrrrrrrrr@{}}
+    \toprule
+    & Searches & LLM calls & Iter. & Len. & Accum. & Rel. & Prec. & Prompt \\
+    \midrule
+    ReAct baseline & 3.06 & 5.17 & 0 & 0 & 1.97 & 0.14 & 1.65 & 2{,}938 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Increasing retrieval coverage}} \\
+    + seen-document memory & 8.64 & 10.98 & 47 & 2 & 2.63 & 0.20 & 1.61 & 5{,}053 \\
+    + stagnation controller & 4.84 & 6.86 & 25 & 3 & 1.99 & 0.17 & 1.96 & 3{,}618 \\
+    + rank fusion & 2.55 & 4.72 & 0 & 0 & 3.38 & 0.31 & 5.37 & 3{,}027 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Improving entity exposure}} \\
+    Rerank & 2.29 & 4.45 & 0 & 0 & 3.91 & 0.28 & 4.38 & 2{,}985 \\
+    Top-5 & 2.77 & 4.83 & 0 & 1 & 2.17 & 0.18 & 1.43 & 3{,}413 \\
+    Top-10 & 2.44 & 4.79 & 0 & 16 & 4.04 & 0.34 & 1.54 & 4{,}624 \\
+    Skip seen passages & 3.17 & 5.26 & 0 & 0 & 2.26 & 0.20 & 1.92 & 3{,}018 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Supporting evidence aggregation}} \\
+    + step compression & 3.35 & 8.72 & 0 & 0 & 1.64 & 0.13 & 1.23 & 2{,}272 \\
+    + cumulative compression & 2.76 & 7.70 & 3 & 0 & 1.50 & 0.14 & 1.70 & 2{,}267 \\
+    \midrule
+    \multicolumn{9}{@{}l}{\textit{Combining modifications}} \\
+    Rerank (reference) & 2.29 & 4.45 & 0 & 0 & 3.91 & 0.28 & 4.38 & 2{,}985 \\
+    + skip seen passages & 2.31 & 4.40 & 0 & 0 & 4.83 & 0.37 & 5.53 & 3{,}010 \\
+    + top-5 & 2.13 & 4.38 & 0 & 3 & 5.99 & 0.50 & 5.47 & 3{,}572 \\
+    + top-5, skip seen passages & 2.33 & 4.59 & 0 & 3 & 7.12 & 0.52 & 4.49 & 3{,}719 \\
+    + top-10 & 2.13 & 4.60 & 1 & 21 & 10.34 & 0.83 & 4.91 & 5{,}225 \\
+    + top-10, step compression & 2.50 & 7.07 & 0 & 0 & 10.45 & 0.86 & 4.88 & 2{,}504 \\
+    + top-10, cumulative compression & 1.81 & 6.04 & 2 & 0 & 9.20 & 0.76 & 4.48 & 2{,}378 \\
+    + rank fusion & 2.27 & 4.46 & 0 & 0 & 4.70 & 0.35 & 5.75 & 3{,}004 \\
+    + rank fusion, top-10 & 2.11 & 4.42 & 0 & 16 & 10.92 & 0.88 & 5.35 & 5{,}194 \\
+    + top-10, cumulative compression, rank fusion & 1.86 & 6.19 & 0 & 0 & 10.41 & 0.81 & 5.11 & 2{,}383 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\end{document}

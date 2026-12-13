@@ -88,12 +88,12 @@ answers, accumulated recall, abstentions) are in `report/report_data.md` and `re
 |---|---|---|---|---|---|---|
 | baseline | 12642650 | 3.90 | 13.99 | 14.71 | 19.16 | 30.21 |
 | rerank | 12701076 | 5.96* | 16.38* | 17.49* | 24.96* | 43.16* |
-| rerank_topk10 | 12714368 | 5.41 | 15.90 | 17.81 | 26.47 | 38.87 |
-| rerank_topk10_compress_cumulative | – | not run yet | | | | |
+| rerank_topk10 | 12714368 | 5.41* | 15.90* | 17.81* | 26.47* | 38.87*† |
+| rerank_topk10_compress_cumulative | 12732941 | 6.76* | 18.28*†‡ | 20.99*†‡ | 32.67*†‡ | 54.05*†‡ |
 | oracle_react (all relevant passages given) | 12722316 | 21.70 | 29.65 | 36.57 | 59.22 | 86.96 |
 
-rerank: * p < 0.05 against baseline on all seven metrics (95% bootstrap CIs in `report/report_data.md`). The
-result files of rerank_topk10 and oracle_react are still on the cluster and not yet in `results/`.
+Paired Wilcoxon signed-rank test, p < 0.05: \* against baseline, † against rerank, ‡ against rerank_topk10
+(oracle_react not tested; 95% bootstrap CIs in `report/report_data.md`). Result files: `results/cluster_test1258/`.
 
 ### Running
 
@@ -159,7 +159,7 @@ show the reason `QOSGrpMemLimit`. The test rerank job (12701076) ran on `csedu-n
 ├── external/total-recall-qa Official repository (git submodule, not modified)
 ├── runs/                    Retrieval run files (not tracked by git)
 ├── results/                 Curated results (tracked by git)
-│   ├── cluster_test1258/    Test set: phase1/, baseline/, phase2_rerank/, phase2_round1/, bottleneck/, run_logs/
+│   ├── cluster_test1258/    Test set: phase1/, baseline/, phase2_*/, oracle_react/, bottleneck/, run_logs/
 │   └── autodl_dev400/       Dev set: 0_diagnosis/ … 5_combinations/, one folder per configuration
 └── report/                  Everything for the paper
     ├── scripts/             report_data.py (every number and generated table), figure scripts
@@ -268,12 +268,12 @@ controller 的 EM、topk5 的 SM20、skip_passage 的 EM、rerank_topk10 的 SM9
 |---|---|---|---|---|---|---|
 | baseline | 12642650 | 3.90 | 13.99 | 14.71 | 19.16 | 30.21 |
 | rerank | 12701076 | 5.96* | 16.38* | 17.49* | 24.96* | 43.16* |
-| rerank_topk10 | 12714368 | 5.41 | 15.90 | 17.81 | 26.47 | 38.87 |
-| rerank_topk10_compress_cumulative | – | 尚未运行 | | | | |
+| rerank_topk10 | 12714368 | 5.41* | 15.90* | 17.81* | 26.47* | 38.87*† |
+| rerank_topk10_compress_cumulative | 12732941 | 6.76* | 18.28*†‡ | 20.99*†‡ | 32.67*†‡ | 54.05*†‡ |
 | oracle_react（给出全部相关段落） | 12722316 | 21.70 | 29.65 | 36.57 | 59.22 | 86.96 |
 
-rerank：与 baseline 比，七个指标都 p < 0.05（95% bootstrap 置信区间见 `report/report_data.md`）。rerank_topk10 和
-oracle_react 的结果文件还在集群上，尚未放进 `results/`。
+配对 Wilcoxon 符号秩检验，p < 0.05：\* 对 baseline，† 对 rerank，‡ 对 rerank_topk10（oracle_react 不检验；95%
+bootstrap 置信区间见 `report/report_data.md`）。结果文件：`results/cluster_test1258/`。
 
 ### 运行
 
@@ -337,7 +337,7 @@ test 的 rerank 作业（12701076）用 `csedu-normal`、30 GB、`--vllm_swap_sp
 ├── external/total-recall-qa 官方仓库（git submodule，不修改）
 ├── runs/                    检索 run 文件（不进 git）
 ├── results/                 整理好的结果（进 git）
-│   ├── cluster_test1258/    测试集：phase1/、baseline/、phase2_rerank/、phase2_round1/、bottleneck/、run_logs/
+│   ├── cluster_test1258/    测试集：phase1/、baseline/、phase2_*/、oracle_react/、bottleneck/、run_logs/
 │   └── autodl_dev400/       dev 集：0_diagnosis/ … 5_combinations/，每个配置一个文件夹
 └── report/                  论文用的所有东西
     ├── scripts/             report_data.py（所有数字和生成的表格）、画图脚本

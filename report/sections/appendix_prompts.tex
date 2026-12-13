@@ -11,7 +11,7 @@
 \section{Prompts}
 \label{app:prompts}
 
-All runs start from the official ReAct prompt of TRQA~\cite{trqa}. With all modifications switched off, the
+All runs start from the official ReAct prompt of TRQA~\cite{rafiee2026trqa}. With all modifications switched off, the
 prompt is exactly the official one. Figure~\ref{fig:prompt-layout} shows where each modification acts:
 retrieval-side modifications (rank fusion, reranking, top-$k$, skipping) only change which passages appear in an
 observation; the others add text to the prompt or replace the passages by the output of an extra LLM call.
@@ -104,6 +104,37 @@ about the entities, titles or conditions in the question (names, titles, numbers
 line, starting each line with the document title in brackets. Include a fact even if it answers only part of the
 question. Keep all names, numbers, dates and units exactly as written. Do not answer the question, do not count
 or conclude, and do not judge whether the information is enough. Output only the list of facts.
+\end{lstlisting}
+
+\emph{Example outputs.} The following outputs, copied verbatim from two dev questions, illustrate the format.
+For step compression, the output after the second search for ``How many literary works that are novels were
+written by Douglas Anthony Cooper?'' (gold answer 3). The model labels the facts with the passage number instead
+of the title in brackets; the last fact is the one the agent answers from.
+\begin{lstlisting}[style=prompt]
+Doc 1
+Douglas Anthony Cooper wrote Amnesia.
+Doc 2
+Douglas Anthony Cooper wrote Delirium.
+Doc 2
+Douglas Anthony Cooper wrote Milrose Munce and the Den of Professional Help.
+Doc 2
+Douglas Anthony Cooper wrote Galunker.
+Doc 2
+Douglas Anthony Cooper has published three novels.
+\end{lstlisting}
+For cumulative compression (here with re-ranking and ten passages per search), the knowledge after the second
+search for ``What is the minimum duration in minutes among 1980s comedy films set in Florence?'' (gold answer 91).
+The facts about \emph{West of Paperino} found in the first search are kept, and the new facts are added. Only one
+of the two relevant films is found; its duration happens to be the minimum.
+\begin{lstlisting}[style=prompt]
+[Doc 1] "Jo Jo Dancer, Your Life Is Calling" (1986) - biographical comedy drama film
+[Doc 1] "Just Us" (1986) - Australian romantic crime film
+[Doc 1] "The Killer is Still Among Us" (1986) - Italian crime horror film
+[Doc 2] The film is set in 15th-century Florence.
+[Doc 3] A modernized remake of Claude Fournier's influential 1970 comedy film "Two Women in Gold"
+[Doc 4] West of Paperino runtime: 91 minutes
+[Doc 4] West of Paperino is set in Florence, Tuscany, with some scenes shot in Prato.
+[Doc 5] Florence has been a setting for numerous works of fiction and movies.
 \end{lstlisting}
 
 \subsection{Oracle (diagnosis)}
